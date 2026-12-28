@@ -149,6 +149,8 @@ function sample(ctx, i, m) {
 //   旋律字串 'c5:1 …'；和弦型 {a:'0.1.2.1.'}（數字＝和弦第幾個音，3 以上高八度）；
 //   鋪底＝數字（音量）；低音 {b:'r...f...'}（r 根音 f 五音 o 高八度）；節奏 {p:'x.o.'}（x 搓 o 敲 b 刷 w 木）；鳥 {n:'拍:第幾種 …'}
 const LAYERS = ['lead', 'counter', 'harmony', 'bass', 'rhythm', 'air'];
+// 遊戲裡一直放著，所以要小聲又簡單：不放敲擊；第二旋律只在主旋律休息的樂段出來唱，不疊在一起
+const MIX = { lead: .8, counter: .8, harmony: .6, bass: .6, rhythm: 0, air: .6 };
 const P = (i, l, v, pan = 0, send = 0.3, lp = 0, alt) => ({ i, l, v, pan, send, lp, alt });
 
 const THEME = 'c5:1.5 e5:.5 d5:1 a4:1 | c5:.5 d5:.5 g5:3 | a5:1.5 g5:.5 e5:1 c5:1 | d5:3 _:1 | c5:1.5 e5:.5 d5:1 a4:1 | c5:.5 d5:.5 a5:2 g5:1 | f5:1.5 e5:.5 d5:1 g4:1 | e5:3 _:1';
@@ -317,8 +319,11 @@ export function compile(id) {
     bars.forEach((names, i) => { if (names[0] === '%') { names = bars[i] = bars[i - 1]; } names.forEach((n, j) => { const c = chord(n); prev = voice(c, key, prev); chs.push({ b: i * beats + (j * beats) / names.length, d: beats / names.length, v: prev, bass: c.bass, root: c.root, name: n }); }); });
     const chAt = (b) => { let r = chs[0]; for (const c of chs) if (c.b <= b + 1e-9) r = c; return r; };
     const put = (p, b, d, m, v) => { const t = at(b0 + b); ev.push({ t: Math.max(0, t + (b0 + b ? (R() - 0.5) * 0.012 : 0)), d: at(b0 + b + d) - t, p, m, v: v * vol * (0.93 + R() * 0.14), sec: cues.length - 1, b: b0 + b, name: chAt(b).name }); };
+    let sung = 0; for (const [p, w] of Object.entries(sec)) if (s.parts[p]?.l === 'lead') for (const n of tune(w, beats, sec.bars, `${id}.${p}`)) sung += n.d;
+    const crowded = sung > sec.bars * beats * .5;
     for (const [p, w] of Object.entries(sec)) {
       const part = s.parts[p]; if (!part) { if (!['bars', 'ch', 'key', 'vol'].includes(p)) throw new Error(`${id} 沒有聲部 ${p}`); continue; }
+      if (!MIX[part.l] || part.l === 'counter' && crowded) continue;
       if (typeof w === 'string') {
         const notes = tune(w, beats, sec.bars, `${id}.${p}.${cues.length}`);
         notes.forEach((n, i) => { const nx = notes[i + 1], pos = n.b % beats, rise = 0.9 + 0.1 * Math.sin((Math.PI * (n.b % (beats * 4))) / (beats * 4)); put(p, n.b, n.d, n.m + key, rise * (pos === 0 ? 1.05 : pos % 1 ? 0.86 : 0.95) * (nx && nx.m - n.m < -7 ? 0.95 : 1)); });
@@ -378,7 +383,7 @@ function engine(ctx, destination) {
   const dry = ctx.createGain(), wet = ctx.createGain(), hp = ctx.createBiquadFilter(), shelf = ctx.createBiquadFilter(), air = ctx.createBiquadFilter(), out = ctx.createGain(), verb = ctx.createConvolver();
   verb.normalize = false; verb.buffer = room(ctx);
   hp.type = 'highpass'; hp.frequency.value = 130; hp.Q.value = 0.6; shelf.type = 'lowshelf'; shelf.frequency.value = 300; shelf.gain.value = -2.5;
-  air.type = 'highshelf'; air.frequency.value = 2100; air.gain.value = 4;
+  air.type = 'highshelf'; air.frequency.value = 2100; air.gain.value = -3;
   dry.connect(hp); wet.connect(verb); verb.connect(hp); hp.connect(shelf); shelf.connect(air); air.connect(out); out.connect(destination);
 
   function open(id, layers, only) {
@@ -388,7 +393,7 @@ function engine(ctx, destination) {
     const ins = {};
     for (const [p, d] of Object.entries(s.parts)) {
       const g = ctx.createGain(), sg = ctx.createGain(); let tail = g;
-      const lv = layers[d.l] ?? 1; gates[d.l].push(fader(g.gain, only && !only.includes(p) ? 0 : lv)); sg.gain.value = d.send;
+      const lv = (layers[d.l] ?? 1) * MIX[d.l]; gates[d.l].push(fader(g.gain, only && !only.includes(p) ? 0 : lv)); sg.gain.value = d.send;
       if (d.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = d.lp; f.Q.value = 0.5; tail.connect(f); tail = f; nodes.push(f); }
       if (ctx.createStereoPanner) { const f = ctx.createStereoPanner(); f.pan.value = d.pan; tail.connect(f); tail = f; nodes.push(f); }
       tail.connect(bus); tail.connect(sg); sg.connect(send); nodes.push(g, sg); ins[p] = g;
@@ -422,7 +427,7 @@ function engine(ctx, destination) {
         src.onended = () => { live.delete(n); src.disconnect(); g.disconnect(); };
       },
       fade(v, now, sec) { for (const f of fades) f.to(v * TRIM[id], now, sec); },
-      layer(l, v, now) { for (const f of gates[l]) f.to(v, now, 0.8); },
+      layer(l, v, now) { for (const f of gates[l]) f.to(v * MIX[l], now, 0.8); },
       close() { for (const n of [...live]) { n.src.onended = null; try { n.src.stop(); } catch {} n.src.disconnect(); n.g.disconnect(); } live.clear(); for (const n of nodes) n.disconnect(); },
     };
   }

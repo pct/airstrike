@@ -14,7 +14,7 @@ for (let r = 0; r < 3; r++) ALARM.push([r * 35 * S, 15 * S], [(r * 35 + 20) * S,
 ALARM.forEach((a, i) => { a[0] += Math.floor(i / 3) * 5 * S; });
 export const SIREN_SECONDS = { alarm: ALARM.at(-1)[0] + ALARM.at(-1)[1], clear: 12 };
 
-const SCORE_LEVEL = 0.7;
+const SCORE_LEVEL = 0.42;
 
 // 一組樂器，接在任何 BaseAudioContext 上（離線算圖檢查時共用）
 function makeRig(ctx) {
