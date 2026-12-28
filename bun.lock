@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "minfang-rpg3d",
+      "name": "airstrike",
       "dependencies": {
         "three": "0.188.0",
       },
