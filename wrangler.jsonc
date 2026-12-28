@@ -1,0 +1,10 @@
+{
+  // 正式站：https://airstrike.1tron.ai（Cloudflare Workers 靜態檔，沒有後端程式）
+  // 部署：bun build.ts 打包後，在這個資料夾跑 bunx wrangler deploy
+  "name": "airstrike",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "routes": [{ "pattern": "airstrike.1tron.ai", "custom_domain": true }]
+}
