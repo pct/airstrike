@@ -1,4 +1,4 @@
-// 沒有名字的鎮民：只在背景出現，不能點、不說話，讓街上看起來真的有人在過日子。
+// 沒有名字的鎮民：讓街上看起來真的有人在過日子。站著不動、又不忙的時候（下面 CHAT 有寫的），點了會回一句話。
 // [誰, 場景, x, z, 面向, 姿勢, 路線?, 晚幾秒出發?, 其他?]；路線走完就進門不見。
 // 其他：speed 走多快、stay 走完留在原地、free 演出中也照走、mood 表情
 const PI = Math.PI, SHELTER = [[17.9, -6.6], [18.2, -8.3]];
@@ -12,10 +12,10 @@ const EXIT = [[0, 3.4]];
 const RING = ['x1', 'x4', 'x3', 'x7', 'x8', 'x9', 'x2'].map((id, i) => { const a = (25.7 + i * 51.4) * PI / 180, b = a + 51.4 * PI / 180, r = 1.3, at = (t) => [3.2 + Math.sin(t) * r, 4.0 + Math.cos(t) * r], [x, z] = at(a), [u, v] = at(b); return [id, 'town', x, z, Math.atan2(u - x, v - z), hold(id)]; });
 // 走去國小：從家門口、陳奶奶家前面、小路，一路到校門口
 const WAY = [[-3.9, -4.1], [-2.95, .2], [-3.0, 6.7], [-7.6, 7.9], [-11.9, 6.9], [-11.9, -.9]];
-const march = [['x2', -4.6, -6.0, -18.9, -6.9], ['x3', -3.7, -6.2, -19.8, -6.2], ['x5', -3.0, -5.9, -15.7, -6.0], ['x4', -2.6, -6.6, -15.0, -6.8], ['x7', -1.9, -5.8, -20.6, -7.0], ['x6', -1.3, -6.5, -14.2, -6.2], ['x8', -.7, -5.9, -19.2, -5.6]]
+const march = [['x2', -4.6, -6.0, -20.3, -6.9], ['x3', -3.7, -6.2, -20.9, -6.0], ['x5', -3.0, -5.9, -14.2, -5.9], ['x4', -2.6, -6.6, -13.8, -6.8], ['x7', -1.9, -5.8, -21.5, -6.8], ['x6', -1.3, -6.5, -13.1, -6.2], ['x8', -.7, -5.9, -20.2, -5.6]]
   .map(([id, x, z, u, v], i) => [id, 'town', x, z, -PI / 2, hold(id), [...WAY.map(([a, b], k) => [a + (i % 2 ? .28 : -.1) * (k % 2 ? 1 : -1), b]), [u, v]], .5 + i * 1.1, { speed: 1.3, stay: true, end: PI * .15 }]);
 // 車門前留給小怡的爸爸：其他人往車頭那一側站
-const offBus = [['x4', 8.6, 14.0, -.5], ['x8', 9.5, 13.95, .5], ['x7', 10.35, 14.25, -.4], ['x3', 9.05, 14.85, .3], ['x9', 9.95, 15.0, -.3]].map(([id, x, z, ry]) => [id, 'town', x, z, ry, 'idle']);
+const offBus = [['x4', 9.5, 14.0, -.5], ['x8', 10.4, 13.95, .5], ['x7', 11.25, 14.25, -.4], ['x3', 9.95, 14.85, .3], ['x9', 10.85, 15.0, -.3]].map(([id, x, z, ry]) => [id, 'town', x, z, ry, 'idle']);
 // 館裡過夜的人：兩條小墊子
 const SLEEP = [['x7', 3.525, 3.65], ['x3', 4.075, 3.75], ['x5', 4.625, 3.65], ['x4', 5.175, 3.75], ['x8', 1.075, 1.45], ['x9', 1.625, 1.55]];
 
@@ -40,18 +40,26 @@ export const CROWD = {
   photo: [['x3', 'town', 3.3, 5.0, PI, 'phone'], ['x4', 'town', -2.95, 2.8, PI, 'phone'], ['x8', 'town', 5.4, 14.3, PI, 'phone'], ['s1', 'town', -.75, -7.3, PI, 'carry', [[-.6, -12.6]], .6, { speed: .95, free: true }], ['s2', 'town', .55, -6.9, PI, 'carry', [[.35, -12.2]], 1.5, { speed: .95, free: true }]],
   // 第六天
   march,
-  gym: [['x7', 'gym', 3.525, 3.65, .2, 'crouch'], ['x3', 'gym', 5.15, 3.7, -.5, 'crouch'], ['x5', 'gym', 4.35, 3.5, -.1, 'crouch'], ['x4', 'gym', -4.3, 3.2, -2.2, 'idle'], ['x8', 'gym', 1.075, 1.4, .3, 'crouch'], ['x9', 'gym', 1.63, 1.5, -.3, 'crouch'], ['x2', 'gym', 3.35, -3.4, -.4, 'carry'], ['x6', 'gym', .2, -.5, .9, 'idle']],
+  gym: [['x7', 'gym', 3.525, 3.65, .2, 'crouch'], ['x3', 'gym', 5.15, 3.7, -.5, 'crouch'], ['x5', 'gym', 4.35, 3.5, -.1, 'crouch'], ['x4', 'gym', 2.75, -.35, -.5, 'idle'], ['x8', 'gym', 1.075, 1.4, .3, 'crouch'], ['x9', 'gym', 1.63, 1.5, -.3, 'crouch'], ['x2', 'gym', 3.35, -3.4, -.4, 'carry'], ['x6', 'gym', .2, -.5, .9, 'idle']],
   gymNight: SLEEP.map(([id, x, z]) => [id, 'gym', x, z, 0, 'lie']),
   // 第七天
   fold: [['x5', 'gym', -2.2, 2.6, PI / 2 - .2, 'idle'], ['x6', 'gym', -2.2, 3.4, PI / 2 + .3, 'idle'], ['x4', 'gym', -1.65, 2.2, .4, 'idle'], ['x3', 'gym', -.85, 2.15, -.3, 'idle'], ['x9', 'gym', -2.95, 3.4, PI / 2, 'idle']],
   busOff: offBus, busWalk: offBus,
-  feast: [['x7', 'gym', -2.45, 1.86, PI - .62, 'seat', ...BENCH], ['x4', 'gym', -1.2, 1.86, PI + .62, 'seat', ...BENCH], ['x3', 'gym', 1.2, 1.86, PI - .62, 'seat', ...BENCH], ['x8', 'gym', 2.45, 1.86, PI + .62, 'seat', ...BENCH], ['x2', 'gym', 5.0, 1.9, -PI / 2 + .3, 'carry', null, 0, { mood: 'smile' }], ['x9', 'gym', -4.9, -.7, .8, 'idle', null, 0, { mood: 'smile' }]],
+  feast: [['x7', 'gym', -2.45, 1.86, PI - .62, 'seat', ...BENCH], ['x4', 'gym', -1.2, 1.86, PI + .62, 'seat', ...BENCH], ['x3', 'gym', 1.2, 1.86, PI - .62, 'seat', ...BENCH], ['x8', 'gym', 2.45, 1.86, PI + .62, 'seat', ...BENCH], ['x2', 'gym', 5.0, 1.9, -PI / 2 + .3, 'carry', null, 0, { mood: 'smile' }]],
 };
 // 第一天：公告貼好，鄰居走過來讀。[誰, 站哪裡 x, z, 不在街上時從哪個門出來]；面向各自那張公告
 const READERS = {
   1: { at: [1.6, -17.5], who: [['x9', .3, -16.3, [-1.3, -12.2]], ['x5', .75, -15.6, [-1.3, -11.6]]] },
   2: { at: [-4.1, -9.45], who: [['x4', -2.3, -8.75, [-7.2, -7.3]], ['x6', -2.55, -7.85, [-7.2, -7.0]]] },
   3: { at: [2.7, 1.45], who: [['x8', 1.55, 2.4, [-5.9, 7.5]], ['x3', 2.15, 3.15, [-5.9, 7.9]], ['x2', 4.05, 2.75, [3.3, 9.2]]] },
+};
+// 點了會說的話：[哪一組][誰]
+export const CHAT = {
+  aid: { x8: '「我來問水什麼時候到。里長說，牌子上都寫了。」', x6: '「我在等我媽媽。她在裡面排隊。」', x7: '「東西不用多，夠用就好。」' },
+  after: { x3: '「剛剛跑得有點喘。還好知道要往哪裡跑。」', x5: '「我有用手抱住頭喔！」', x2: '「寶寶睡著了。小聲一點喔。」', x8: '「家裡都還好。等一下再去看看隔壁。」' },
+  gym: { x7: '「墊子比我家的床還硬。可是人多，心安。」', x3: '「鞋子放在枕頭邊，半夜要起來才找得到。」', x5: '「我第一次睡在學校！」', x4: '「我在看公告。明天幾點有熱水，上面有寫。」', x8: '「我們兩家湊一張墊子，剛剛好。」', x9: '「被子不夠的話，跟我說一聲。」', x2: '「這裡離門遠一點，寶寶比較不會吵醒。」', x6: '「籃球架比我高好多好多。」' },
+  fold: { x5: '「我摺的會往旁邊跳。」', x6: '「借我看一下，腳是怎麼摺的？」', x4: '「邊邊要對齊，牠才站得穩。」', x3: '「我的手太大了，摺不出小腳。」', x9: '「大家一起摺，一下子就好了。」' },
+  feast: { x7: '「好久沒有跟這麼多人一起吃飯了。」', x4: '「湯給妳留了一碗，等一下來坐。」', x3: '「那鍋湯我也有幫忙。我負責端。」', x8: '「住了十年，今天才知道隔壁姓什麼。」', x2: '「寶寶今天第一次吃到麵條，吃得滿臉都是。」' },
 };
 const RUN = 3.7, LINEUP = /^queue/;
 
@@ -75,7 +83,7 @@ export function createCrowd({ world, navs, make, put, drop, step, gait, sync, he
         const n = all.get(id);
         if (keep) { n.mode = mode; n.leaving = false; n.want = ry; if (Math.hypot(n.x - x, n.z - z) > .05) { n.path = [{ x, z }]; n.speed = 1.6; } else n.path = []; }
         else { put(n, scene, x, z, ry); n.mode = mode; n.want = null; n.leaving = false; n.a.setMode(mode, { stool: opt?.stool !== false }); n.a.snap?.(); n.pop = slide ? 0 : 1; }
-        n.stool = opt?.stool !== false; n.a.setMood(opt?.mood || 'calm'); n.free = !!opt?.free; n.tail = null; n.reads = !!opt?.home; n.go = path ? { path, late: late || 0, ...opt } : null; on.push(n);
+        n.stool = opt?.stool !== false; n.a.setMood(opt?.mood || 'calm'); n.chat = CHAT[name]?.[id] || null; n.free = !!opt?.free; n.tail = null; n.reads = !!opt?.home; n.go = path ? { path, late: late || 0, ...opt } : null; on.push(n);
       }
     },
     readers(i, now) {
@@ -89,11 +97,12 @@ export function createCrowd({ world, navs, make, put, drop, step, gait, sync, he
       }
     },
     // 收起手機，三三兩兩散開；巷子裡的母子和在讀公告的人留下來
-    scatter() { for (const n of on) if (n.scene === 'town' && !n.free && !n.reads) { n.tail = null; n.path = []; n.mode = 'idle'; n.a.setMode('idle'); n.go = { path: [n.x > 3 ? [16.5, 10.2] : [-14.5, 10.2]], late: .4 + Math.random() * 2, slow: true }; } t0 = 0; },
+    scatter() { for (const n of on) n.chat = null; for (const n of on) if (n.scene === 'town' && !n.free && !n.reads) { n.tail = null; n.path = []; n.mode = 'idle'; n.a.setMode('idle'); n.go = { path: [n.x > 3 ? [16.5, 10.2] : [-14.5, 10.2]], late: .4 + Math.random() * 2, slow: true }; } t0 = 0; },
     // 放下手機，跟在小晴後面一起往回走
     tag(id) { const n = on.find((p) => p.id === id && p.scene && !p.gone); if (!n || n.tail != null) return; n.mode = 'idle'; n.a.setMode('idle'); n.a.setMood('smile'); n.go = null; n.path = []; n.tail = on.filter((p) => p.tail != null).length; },
     // 大家排成一列沿路走，前後間隔 1.2 公尺；points 是 [{x,z}]，走完留在終點附近
     trail(points, speed = 1.7) {
+      for (const n of on) n.chat = null;
       const list = on.filter((n) => n.scene && !n.gone), pts = points.map((p) => (Array.isArray(p) ? p : [p.x, p.z])); if (!pts.length) return;
       const [ex, ez] = pts[pts.length - 1]; tf = 0;
       list.forEach((n, i) => { n.go = { path: [...pts.slice(0, -1), [ex + ((i % 3) - 1) * .75, ez + .7 + Math.floor(i / 3) * .75]], late: (i + 1.6) * 1.2 / speed, speed, free: true, stay: true }; n.path = []; n.leaving = false; });
@@ -119,5 +128,6 @@ export function createCrowd({ world, navs, make, put, drop, step, gait, sync, he
       }
     },
     get list() { return on; },
+    talker: (id) => on.find((n) => n.id === id && n.chat && n.scene && !n.gone && !n.path.length && n.tail == null && !n.go),
   };
 }

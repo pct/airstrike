@@ -23,10 +23,12 @@ export const SHOTS = {
   d7: { at: 'town', time: ['day'], trail: [[-12.6, -.4], [-13.9, -1.5], [-15.1, -2.7], [-16.0, -4.1], [-16.7, -5.6], [-17.1, -7.2]], who: [['bro', [-15.4, -1.3, -2.5], 'walk', 'smile'], ['an', [-13.9, -4.1, .5], 'wave', 'smile']], cam: [-11.8, 2.3, 2.4, -15.2, 1.5, -6, 42] },
   d7n: { at: 'town', time: ['night'], set: { bus: true, stop: true }, trail: [[4.3, 14.7]], who: [['sea', [6.0, 13.9, -.2], 'wave', 'smile'], ['qing', [4.9, 14.2, .9], 'idle', 'smile'], ['bro', [3.5, 14.3, 1.1], 'wave', 'surprise']], cam: [5.6, 1.7, 19.2, 5.6, 1.5, 10, 36] },
   end: { at: 'gym', time: ['dusk'], power: true, set: { mats: true, table: true, flower: true }, who: [['dad', 't1', 'seat', 'smile'], ['mom', 't2', 'seat', 'smile'], ['bro', 't3', 'seat', 'smile'], ['qing', 't4', 'seat', 'smile'], ['sea', 't5', 'seat', 'smile'], ['chen', 't6', 'seat', 'smile'], ['guard', 't7', 'seat', 'smile'], ['an', 't8', 'seat', 'smile'], ['yi', 't9', 'seat', 'smile'], ['x1', 't10', 'seat', 'smile'], ['lin', 'feastLin', 'carry', 'smile'], ['kai', [2.9, -.6, -.6], 'wave', 'smile']], cam: [.2, 3.0, 6.6, 0, .85, .3, 36] },
+  // 片尾印出來貼冰箱的那一張：天亮了，一家人站在巷口
+  plan: { at: 'town', time: ['dawn'], size: [2480, 1180], who: [['dad', [-1.5, 9.0, .12], 'idle', 'smile'], ['bro', [-.5, 9.55, .05], 'wave', 'smile'], ['qing', [.5, 9.5, -.05], 'idle', 'smile'], ['mom', [1.5, 9.0, -.12], 'idle', 'smile']], cam: [0, 1.75, 15.5, 0, 1.55, 0, 36] },
   title: { at: 'town', time: ['dusk', .7], size: [1600, 1000], who: [['qing', [.45, 9.0, PI], 'walk'], ['bro', [1.35, 9.1, PI], 'walk']], cam: [0, 2.9, 18.2, 0, 1.2, 0, 42] },
   titleTall: { at: 'town', time: ['dusk', .7], size: [860, 1600], who: [['qing', [-.5, 9.4, PI], 'walk'], ['bro', [.45, 9.5, PI], 'walk']], cam: [0, 3.2, 17.0, 0, 1.6, 0, 58] },
 };
-const SKY = { day: ['#8fc6d6', '#d9ead9'], dusk: ['#6f6f9c', '#f6b77c'], night: ['#141d3c', '#3d4a78'] };
+const SKY = { day: ['#8fc6d6', '#d9ead9'], dusk: ['#6f6f9c', '#f6b77c'], dawn: ['#8fb4dc', '#ffd9ae'], night: ['#141d3c', '#3d4a78'] };
 
 window.start = async () => {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio(1); document.body.append(r.domElement);

@@ -56,7 +56,7 @@ const BEATS = {
     fit: [3.0, 2.6, 1.15], pitch: .2, night: true,
     make(b, K) {
       table(b, 3.6, 2.4, C.wood);
-      b.tagged('room', () => { b.box(0, 0, -1.18, 3.6, 2.5, .1, C.cream); b.box(0, 0, -1.12, 3.6, .3, .04, C.sage); b.box(1.2, 1.15, -1.12, .62, .74, .05, C.woodD); b.card(1.2, 1.2, -1.09, .5, .62, C.sky); b.at(0, 2.5, -.62, 0, () => b.box(0, 0, 0, 3.6, .08, 1.2, C.white, { bottom: true })); b.soft(0, .25, .9, .7, .2, .34); b.box(0, 0, .25, 1.05, .5, .72, C.woodL, { pat: PAT.plank }); });
+      b.tagged('room', () => { b.box(0, 0, -1.18, 3.6, 2.5, .1, C.cream); b.box(0, 0, -1.12, 3.59, .3, .04, C.sage); b.box(1.2, 1.15, -1.12, .62, .74, .05, C.woodD); b.card(1.2, 1.2, -1.09, .5, .62, C.sky); b.at(0, 2.5, -.62, 0, () => b.box(0, 0, 0, 3.6, .08, 1.2, C.white, { bottom: true })); b.soft(0, .25, .9, .7, .2, .34); b.box(0, 0, .25, 1.05, .5, .72, C.woodL, { pat: PAT.plank }); });
       b.tagged('torch', () => { b.cyl(0, 0, 0, .085, .085, .3, 10, C.coral); b.cyl(0, .3, 0, .09, .15, .12, 10, C.yellow, { top: '#fff6d8' }); });
       b.tagged('bottle', () => { b.cyl(0, 0, 0, .16, .17, .4, 9, '#a8d2dc'); b.cyl(0, .4, 0, .17, .065, .15, 9, '#c5e2e7'); b.cyl(0, .55, 0, .065, .065, .08, 7, C.blue); b.cyl(0, .13, 0, .173, .173, .13, 9, C.white, { open: true }); });
       b.tagged('lit', () => { b.cyl(0, 0, 0, .162, .172, .4, 9, '#ffe9b0', { layer: 'lume' }); b.cyl(0, .4, 0, .172, .067, .15, 9, '#fff4cf', { layer: 'lume' }); b.cyl(0, .55, 0, .066, .066, .08, 7, '#8fc3d6', { layer: 'lume' }); halo(b, 0, .3, .2, .95, .32, true); });
@@ -69,31 +69,15 @@ const BEATS = {
       K.p.bottle.visible = false; K.p.lit.visible = K.p.sky.visible = true; K.go(.5, (k) => { K.lamp.intensity = 6.5 * ease(k); K.p.sky.scale.setScalar(.4 + .6 * ease(k)); }); K.a.bro.setMood('surprise').setMode('wave'); K.a.qing.setMood('smile');
     },
   },
-  /* 我家的窗亮一下，全街的窗跟著回 */
-  flash: {
-    fit: [3.3, 2.5, 1.1], pitch: .3, night: true,
-    make(b, K) {
-      b.tagged('base', () => { b.box(0, -.16, 0, 3.9, .16, 2.4, C.road); b.box(0, -.3, 0, 3.74, .14, 2.24, C.woodD); b.box(0, 0, -.35, 3.9, .05, 1.5, C.walk, { pat: PAT.pave }); for (let i = 0; i < 5; i++) b.flat(-1.5 + i * .75, .8, .4, .07, .004, C.white, { layer: 'ground', edge: 0 }); });
-      const H = [[-1.45, .78, 1.0, C.apricot, C.brick], [-.68, .66, 1.45, C.sage, C.tealD], [.14, .86, 1.75, C.cream, C.coral], [.96, .7, 1.2, C.pink, C.navy], [1.58, .5, .95, C.sky, C.rust]], win = [];
-      b.tagged('town', () => { H.forEach(([x, w, h, c, r], i) => { b.soft(x, -.35, w, .8, .16, .34); b.box(x, .05, -.4, w - .04, h, .8, c); b.at(x, h + .05, -.4, PI / 2, () => b.prism([[-w / 2 - .05, 0], [w / 2 + .05, 0], [0, .34]], 0, .92, r)); b.box(x + (i === 2 ? .2 : 0), .05, .01, .2, .36, .03, C.woodD); for (let k = 0; k < (h > 1.3 ? 2 : 1); k++) for (const s of w > .6 ? [-1, 1] : [0]) win.push([x + s * w * .23, .62 + k * .5, i]); }); b.cyl(-1.06, .05, .28, .03, .03, .5, 6, C.woodD); b.ball(-1.06, .75, .28, .24, C.leaf); b.cyl(1.32, .05, .3, .03, .03, .42, 6, C.woodD); b.ball(1.32, .65, .3, .2, C.leafL); });
-      const mine = (w) => w[2] === 2 && w[1] > 1, pane = (x, y, on) => { b.card(x, y, on ? .024 : .012, .17, .22, on ? '#ffe3a0' : '#2a3d54', on ? { layer: 'lume' } : {}); if (!on) b.box(x, y - .03, .02, .22, .025, .05, C.white); };
-      b.tagged('dark', () => win.forEach(([x, y]) => pane(x, y, false)));
-      b.tagged('mine', () => win.filter(mine).forEach(([x, y]) => { pane(x, y, true); halo(b, x, y + .11, .05, .42, .55, true); }));
-      b.tagged('far', () => win.filter((w) => !mine(w)).forEach(([x, y]) => { pane(x, y, true); halo(b, x, y + .11, .05, .32, .42, true); }));
-      b.tagged('moon', () => { b.ball(-1.25, 2.3, -.9, .15, '#f6ecc9', { layer: 'lume', wob: .02 }); });
-      K.after = () => K.hide('mine', 'far');
-    },
-    tap(i, K) { K.go(.5, (k) => { K.p.mine.visible = i === 3 || k < .8; K.lamp.intensity = 2 * (i === 3 ? 1 : 1 - k); }); K.go(.55, (k) => { K.p.far.visible = i === 3 || k > 0 && k < .85; }, .32); },
-  },
   /* 一人一角 */
   lift: {
     fit: [4.0, 2.3, .85], pitch: .3,
     make(b, K, o) {
       const scoot = o.what === 'scoot';
-      b.tagged('base', () => { b.box(0, -.16, 0, 4.4, .16, 2.6, C.road); b.box(0, -.3, 0, 4.24, .14, 2.44, C.woodD); if (scoot) b.flat(-.75, 0, 1.15, 2.6, .004, C.walk, { layer: 'ground', pat: PAT.pave }); else { b.box(1.3, 0, 0, 1.8, .2, 2.6, C.walk, { top: C.walk, topPat: PAT.pave }); b.box(.43, 0, 0, .1, .215, 2.6, C.white); } });
+      b.tagged('base', () => { b.box(0, -.16, 0, 4.4, .16, 2.6, C.road); b.box(0, -.3, 0, 4.24, .14, 2.44, C.woodD); if (scoot) b.flat(-.75, 0, 1.15, 2.6, .004, C.walk, { layer: 'ground', pat: PAT.pave }); else { b.box(1.34, 0, 0, 1.72, .2, 2.59, C.walk, { top: C.walk, topPat: PAT.pave }); b.box(.43, 0, 0, .1, .215, 2.6, C.white); } });
       if (scoot) { b.tagged('load', () => scooter(b, 0, 0, 0, C.teal)); K.after = () => { K.p.load.position.set(-.75, 0, 0); K.p.load.rotation.y = .5; };
         K.actor('kai', -1.5, -.75, .9, 'idle', 'smile'); K.actor('bro', -1.65, .55, 1.6, 'idle', 'smile'); K.actor('qing', .35, .85, -2.2, 'idle', 'smile'); } else {
-        b.tagged('load', () => {}); K.after = () => { K.chair = K.a.chen.group; };
+        b.tagged('load', () => {}); K.after = () => { K.chair = K.a.chen.group; K.a.x5.group.position.y = .2; };   // 站在台子上的人，腳要踩在台面
         K.actor('chen', -.45, 0, PI / 2, 'wheel', 'calm'); K.actor('x3', -1.75, -.75, 1.2, 'idle', 'smile'); K.actor('x4', -1.75, .8, 1.7, 'idle', 'smile'); K.actor('x5', 1.6, -.7, -1.4, 'idle', 'smile');
       }
     },
@@ -105,9 +89,9 @@ const BEATS = {
         return;
       }
       const G = K.chair;
-      if (i === 1) { K.to('x3', -1.05, -.5, 1.35, .5); K.to('x4', -1.05, .52, 1.8, .5); K.to('x5', .32, -.62, -1.9, .5); }
+      if (i === 1) { K.to('x3', -1.05, -.5, 1.35, .5); K.to('x4', -1.05, .52, 1.8, .5); K.to('x5', .78, -.62, -1.9, .5); }
       if (i === 2) { for (const w of ['x3', 'x4', 'x5']) K.a[w].setMode('push'); K.go(.5, (k) => { G.position.y = .3 * ease(k); }); K.a.chen.setMood('surprise'); }
-      if (i === 3) { K.go(.7, (k) => { const e = ease(k); G.position.set(-.45 + 1.45 * e, .3 - .1 * e, 0); }); K.to('x3', .3, -.52, 1.35, .7, .2); K.to('x4', .3, .54, 1.8, .7, .2); K.to('x5', 1.72, -.6, -1.9, .7, .2); K.a.chen.setMood('smile'); K.go(.1, (k) => { if (k === 1) for (const w of ['x3', 'x4', 'x5']) K.a[w].setMode('wave'); }, .8); }
+      if (i === 3) { K.go(.7, (k) => { const e = ease(k); G.position.set(-.45 + 1.45 * e, .3 - .1 * e, 0); }); K.to('x3', .14, -.52, 1.35, .7); K.to('x4', .14, .54, 1.8, .7); K.to('x5', 1.72, -.6, -1.9, .7); K.a.chen.setMood('smile'); K.go(.1, (k) => { if (k === 1) for (const w of ['x3', 'x4', 'x5']) K.a[w].setMode('wave'); }, .8); }
     },
   },
   /* 錯字公告摺成青蛙 */
@@ -134,7 +118,7 @@ export function createBeats(THREE) {
   // 後面的遊戲畫面蓋暗
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthTest: false, depthWrite: false, uniforms: { a: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 v; uniform float a; void main(){ gl_FragColor=vec4(.035,.075,.115,a*(.80+.12*dot(v,v)*.5)); }' }));
   veil.frustumCulled = false; veil.renderOrder = -9; scene.add(veil);
-  const paper = () => ({ uT: { value: 0 }, uGlow: { value: 0 }, uLampI: { value: 0 }, uCloud: { value: 0 }, uDim: { value: 1 }, uWarm: { value: new THREE.Color('#ffc477') }, uL: { value: [new THREE.Vector4(0, -99, 0, 1)] }, uReply: { value: 0 }, uFrom: { value: new THREE.Vector2() }, uNap: { value: 0 }, uSI: { value: 0 }, uS: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) } });
+  const paper = () => ({ uT: { value: 0 }, uGlow: { value: 0 }, uLampI: { value: 0 }, uCloud: { value: 0 }, uDim: { value: 1 }, uWarm: { value: new THREE.Color('#ffc477') }, uL: { value: [new THREE.Vector4(0, -99, 0, 1)] }, uNap: { value: 0 }, uSI: { value: 0 }, uS: { value: Array.from({ length: 5 }, () => new THREE.Vector4()) } });
   let K = null, t = 0, warm = null;
   const drop = () => { if (!K) return; for (const a of Object.values(K.a)) a.dispose(); K.root.traverse((m) => { if (m.isMesh && !m.userData.actor) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); K.root.removeFromParent(); K = null; };
   const api = {

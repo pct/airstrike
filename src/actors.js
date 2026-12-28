@@ -813,7 +813,7 @@ function drawFace(ctx, size, id, mood, blink, open, solid) {
 }
 
 /* ------------------------------------------------------------------ 姿勢（度） */
-const MODES = ['idle', 'walk', 'run', 'talk', 'crouch', 'sit', 'seat', 'hug', 'phone', 'wheel', 'push', 'carry', 'lie', 'wave', 'cover', 'kneel', 'peer'];
+const MODES = ['idle', 'walk', 'run', 'talk', 'crouch', 'sit', 'seat', 'hug', 'phone', 'wheel', 'push', 'carry', 'lie', 'wave', 'cover', 'kneel', 'peer', 'prone'];
 // 睡姿：y 臉朝哪邊（正的是右邊）、arm 哪隻手伸出被子、pat 被子花色
 const NAP = { dad: { y: -46, z: 5, arm: 1, pat: 2 }, mom: { y: 50, z: -4, pat: 3 }, bro: { y: -66, z: 9, pat: 1, toy: 'dino' }, chen: { y: 44, z: -5, pat: 3 }, kai: { y: -18, z: 17, arm: 1, pat: 2 }, yi: { y: 56, z: -6, arm: -1, pat: 1 }, guard: { y: 14, z: -7, arm: -1, pat: 2 }, an: { y: -62, z: 8, pat: 1 }, x3: { y: 52, z: -8, pat: 2 }, x4: { y: -48, z: 6, arm: 1, pat: 3 }, x5: { y: 64, z: -10, pat: 1 }, x7: { y: -52, z: 5, pat: 3 }, x8: { y: 24, z: -12, arm: -1, pat: 2 }, x9: { y: 54, z: -4, pat: 1 } };
 const nap = (id) => NAP[id] || { y: 48, z: 0, pat: 2 };
@@ -905,6 +905,10 @@ function pose(id, mode, ph, t, mood, o, dy = 0) {
     p.floor = 1; p.hpL = [-122, 0, 9]; p.hpR = [-122, 0, -9]; p.knL = [98, 0, 0]; p.knR = [98, 0, 0]; p.ftL = [24, 0, 0]; p.ftR = [24, 0, 0];
     p.chest = [6 + br, 0, 0]; p.head = [-2 + br, 0, sl * 1.5]; p.shL = [-46, 0, 96]; p.elL = [-26, 0, 104]; p.shR = [-46, 0, -96]; p.elR = [-26, 0, -104];
   }
+  if (mode === 'prone') { // 在外面來不及：趴在地上，兩手交叉抱住後腦
+    p.hips = [84, 0, 0]; p.hpL = [4, 0, 7]; p.hpR = [4, 0, -7]; p.knL = [4, 0, 0]; p.knR = [4, 0, 0]; p.ftL = [48, 0, 0]; p.ftR = [48, 0, 0];
+    p.chest = [2 + br * .4, 0, 0]; p.head = [6, 0, sl]; p.shL = [-46, 0, 96]; p.elL = [-26, 0, 104]; p.shR = [-46, 0, -96]; p.elR = [-26, 0, -104];
+  }
   if (mode === 'kneel') { // 單膝蹲下，把孩子抱進來
     p.hpL = [-84, 0, 10]; p.knL = [84, 0, 0]; p.hpR = [6, 0, -6]; p.knR = [92, 0, 0]; p.ftR = [38, 0, 0];
     p.chest = [6 + br * 0.5, 0, 0]; p.head = [-6, sl * 3, dy || 11]; p.shL = [-74, 0, 12]; p.elL = [-26, 0, -56]; p.shR = [-62, 0, -12]; p.elR = [-34, 0, 60];
@@ -936,6 +940,7 @@ function holdPose(p, kind, id, t, o) {
 function hipsY(m, p, mode) {
   if (mode === 'wheel') return 0.545;
   if (mode === 'lie') return 0.3;
+  if (mode === 'prone') return m.s.rz + 0.05;
   if (mode === 'kneel' || mode === 'peer') return FOOT + m.sh + m.th * 0.16;
   if (mode === 'seat') return SEAT_Y;
   if (p.floor) return m.s.rz * 0.78 + 0.036;
@@ -1070,13 +1075,18 @@ export function createActor(THREE, id) {
     if (id === 'chen') { // 柺杖長度配合手的高度，永遠點在地上
       const s = m.s, T = s.torso, a = cur.chest[0] * D, b = a + cur.shR[0] * D, c = b + cur.elR[0] * D;
       const y = cur.hy + 0.03 + T * 0.8 * Math.cos(a) + m.pos.elR[1] * Math.cos(b) + m.pos.item[1] * Math.cos(c);
-      J.item.visible = !hold && mode !== 'hug' && mode !== 'seat' && mode !== 'lie' && mode !== 'cover';
+      J.item.visible = !hold && mode !== 'hug' && mode !== 'seat' && mode !== 'lie' && mode !== 'cover' && mode !== 'prone';
       J.item.scale.y = clamp(y / (T * 0.86 + s.leg - 0.28), 0.15, 1.2);
     }
   };
   const actor = {
     id, group, height: m.height,
     setMode(v, opt) { if (MODES.includes(v)) { if (HOLD[v]) hold = v; else if (!(hold && (v === 'walk' || v === 'run' || v === 'talk'))) hold = null; need(v); mode = v; useStool = opt?.stool !== false; dy = opt?.dy || 0; tilt = opt?.tilt ?? null; lit = !!opt?.lamp; if (lit) need('lamp'); } return actor; },
+    // 推著一台空輪椅：輪椅掛在身前，跟著人走、輪子跟著轉
+    setCart(v) {
+      if (v && !kit.cart) { const g = kit.cart = new THREE.Group(); g.add(mesh(G('chair'), sh.mat)); kit.cartRim = [-1, 1].map((k) => { const w = mesh(G('wheel'), sh.mat); w.position.set(k * 0.3, 0.295, -0.08); g.add(w); return w; }); g.position.z = 0.8; group.add(g); }
+      if (kit.cart) kit.cart.visible = !!v; return actor;
+    },
     setMood(v) { if (['calm', 'worry', 'smile', 'surprise'].includes(v)) { mood = v; face(); } return actor; },
     setTalking(v) { talking = !!v; return actor; },   // 坐著、蹲著也能動嘴
     setStride(v) { stride = v; return actor; },        // 步頻配合移動速度，避免滑步
@@ -1089,11 +1099,12 @@ export function createActor(THREE, id) {
       if (dt && far < 0.7) vel = lerp(vel, far / dt, 1 - Math.exp(-dt * 14)); else if (far >= 0.7) vel = 0;
       const walks = mode === 'walk' || mode === 'run'; going = walks && !HOLD[mode] ? true : vel > 0.3;
       if (hold === 'wheel' && far < 0.7) for (const w of kit.rim) w.rotation.x += fw / 0.29;
+      if (kit.cart?.visible && far < 0.7) for (const w of kit.cartRim) w.rotation.x += fw / 0.29;
       if (hold && !going) ph = 0; else if (hold === 'push' || hold === 'carry') ph += dt * Math.max(0.5, vel / 1.85) * (8.6 + (1.6 - m.height) * 4); else if (mode === 'walk') ph += dt * stride * (id === 'chen' ? 7 : 8.6 + (1.6 - m.height) * 4);
       else if (mode === 'run') ph += dt * stride * (12.6 + (1.6 - m.height) * 4);
       else ph = 0;
       if (clock > blinkAt) { blinkEnd = clock + 0.12; blinkAt = clock + 2 + Math.random() * 3.6; }
-      if (mode === 'talk' || talking) { if (clock > flap) { open = !open; flap = clock + (open ? 0.09 : 0.07) + Math.random() * 0.11; } } else open = mode === 'cover';   // 避難姿勢：嘴巴微張
+      if (mode === 'talk' || talking) { if (clock > flap) { open = !open; flap = clock + (open ? 0.09 : 0.07) + Math.random() * 0.11; } } else open = mode === 'cover' || mode === 'prone';   // 避難姿勢：嘴巴微張
       face();
       const tar = want(), md = act(), hy = hipsY(m, tar, md);
       const step = md === 'walk' || md === 'run', k = 1 - Math.exp(-dt * (step ? 20 : 11));

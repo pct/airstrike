@@ -3,6 +3,7 @@ import { storeUrl, PROMO_QR } from './promo.js';
 import { portraitSteps } from './actors.js';
 import { parse } from './save.js';
 import { titleArt, chapterArt } from './ui-art.js';
+import { preparePlan, drawPlan, planPdf } from './plan-pdf.js';
 
 const RES = [
   { k: 'water', name: '水', unit: '份', low: 2, max: 0 },
@@ -22,7 +23,7 @@ const ICON = {
   sound: '<path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path d="M16 8.500a5 5 0 0 1 0 7M18.600 5.800a9 9 0 0 1 0 12.400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   mute: '<path d="M3 9h4l6-5v16l-6-5H3Z" fill="currentColor"/><path d="m16.500 9.500 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"/>',
   save: '<path d="M12 3v11m-5-4.500 5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
-  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  github: '<path d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943" fill="currentColor"/>',   // GitHub 官方標誌（primer/octicons mark-github-24）
 };
 const icon = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 
@@ -517,12 +518,12 @@ export function createUI(root) {
 
   /* ---------- 動手做：一下一下點，沒有失敗 ---------- */
   const HAN = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
-  const GAP = { breathe: 620, battery: 260, lamp: 260, flash: 420, lift: 420, roll: 520, fold: 300 };
+  const GAP = { breathe: 620, battery: 260, lamp: 260, lift: 420, roll: 520, fold: 300 };
   // 下面一張說明卡，上面是遊戲畫面裡的紙模型。點名：每點一下亮一個人，名牌立在他頭上
   api.beat = ({ kind, n, title = '', hint = '', says = {}, names, head, tap, done: end }) => inTurn(() => new Promise((done) => {
     clearTimeout(hideTimer); dlg.hidden = true; speaker = null; lastLine = null;
     const c = el('div', 'beat ' + kind, stage, `<div class="paper told2"><h3></h3><p></p><div class="pips">${'<i></i>'.repeat(n)}</div></div>`);
-    const p = c.querySelector('p'), pips = [...c.querySelectorAll('i')], tags = [], gap = GAP[kind] || 170, silent = ['battery', 'lamp', 'flash', 'fold'].includes(kind), num = !names && !silent && el('b', 'num', c);
+    const p = c.querySelector('p'), pips = [...c.querySelectorAll('i')], tags = [], gap = GAP[kind] || 170, silent = ['battery', 'lamp', 'fold'].includes(kind), num = !names && !silent && el('b', 'num', c);
     c.querySelector('h3').textContent = title; p.textContent = hint;
     const place = () => {
       if (!c.isConnected) return;
@@ -631,7 +632,7 @@ export function createUI(root) {
       <div class="menu"></div>`);
     const tools = el('div', 'tools', c);
     if (REPO) {
-      const a = el('a', 'paper repo', tools, icon('code') + '<span>GitHub</span>');
+      const a = el('a', 'paper repo', tools, icon('github') + '<span>GitHub</span>');
       a.href = REPO; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', '到 GitHub 看原始碼（另開分頁）');
     }
     // 下載整個遊戲：就是這一頁自己。已經是下載回去的檔案（file:）就不顯示
@@ -683,7 +684,7 @@ export function createUI(root) {
     if (record) { const b = el('button', 'pickday', links); b.type = 'button'; b.textContent = '七天的紀錄'; b.addEventListener('click', () => { if (set) go('record'); }); }
     let gone = false, set = !ready;
     const first = menu.querySelector('.main'), name = first.textContent;
-    if (ready) { first.textContent = '正在摺小鎮……'; first.classList.add('wait'); ready.then(() => { set = true; first.textContent = name; first.classList.remove('wait'); }); }
+    if (ready) { first.textContent = '準備中…'; first.classList.add('wait'); ready.then(() => { set = true; first.textContent = name; first.classList.remove('wait'); }); }
     const go = async (v) => {
       if (gone || !set) return;
       gone = true;
@@ -696,12 +697,8 @@ export function createUI(root) {
 
   /* ---------- 片尾 ---------- */
   const PLAN = 'minfangRpg3d-plan';
-  // 三件事只存在這台裝置。讀寫失敗就只留在畫面上
-  function readPlan() {
-    let p = null; try { p = parse(localStorage.getItem(PLAN)); } catch { /* 讀不到就當沒有 */ }
-    const q = p?.v === 1 ? p : {}, t = (o) => ({ done: o?.done === true, text: typeof o?.text === 'string' ? o.text.slice(0, 40) : '' });
-    return { v: 1, place: t(q.place), meet: t(q.meet), news: { done: q.news?.done === true, radio: q.news?.radio === true, police: q.news?.police === true, office: q.news?.office === true } };
-  }
+  // 填的字只留在這個畫面，不存、不上傳；要留著就輸出 PDF
+  const emptyPlan = () => ({ place: { done: false, text: '' }, meet: { done: false, text: '' }, news: { done: false, radio: false, police: false, office: false } });
   const TODO = [
     { k: 'place', t: '找到我家附近的防空避難處所', ph: '例如：對面大樓的地下室', link: ['打開避難處所地圖', 'https://adr.npa.gov.tw/map'],
       art: '<path d="M8 20h48v36H8z" fill="#7fa9b5"/><path d="M34 20h22v36H34z" fill="#5f8b98"/><path d="M4 14h56v8H4z" fill="#3f6b7a"/><path d="M20 30h24v26H20z" fill="#2f4a58"/><path d="M24 34h16v4H24zM24 41h16v4H24zM24 48h16v4H24z" fill="#f3c26b"/>' },
@@ -711,8 +708,8 @@ export function createUI(root) {
       art: '<path d="M46 4v18" stroke="#56636a" stroke-width="3" stroke-linecap="round"/><path d="M6 20h52v36H6z" fill="#c9553a"/><path d="M32 20h26v36H32z" fill="#a8432c"/><circle cx="20" cy="38" r="10" fill="#fff6e2"/><circle cx="20" cy="38" r="5" fill="#56636a"/><path d="M36 28h16v8H36z" fill="#ffe3a0"/><path d="M36 42h16v3H36zM36 48h16v3H36z" fill="#f0b9a4"/>' },
   ];
   function planCards(host, hint) {
-    const plan = readPlan(), bye = el('p', 'alldone', null);
-    const save = () => { try { localStorage.setItem(PLAN, JSON.stringify(plan)); } catch { /* 無痕模式 */ } };
+    const plan = emptyPlan(), bye = el('p', 'alldone', null);
+    let redraw = () => {};
     const picked = () => ['radio', 'police', 'office'].some((k) => plan.news[k]);
     let told = null;
     const paint = () => {
@@ -725,7 +722,7 @@ export function createUI(root) {
       const l = el('label', cls, parent), i = el('input', '', l); i.type = 'checkbox'; i.checked = get();
       el('i', 'tick', l, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500 10 18 20 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>');
       const s = el('span', '', l); rich(s, text);
-      i.addEventListener('change', () => { set(i.checked); save(); paint(); });
+      i.addEventListener('change', () => { set(i.checked); redraw(); paint(); });
       return i;
     };
     for (const o of TODO) {
@@ -737,7 +734,7 @@ export function createUI(root) {
       if (o.ph) {
         const i = el('input', 'fill', d); i.type = 'text'; i.maxLength = 40; i.placeholder = o.ph; i.value = v.text; i.autocomplete = 'off'; i.enterKeyHint = 'done';
         i.setAttribute('aria-label', o.t);
-        i.addEventListener('input', () => { const had = !!v.text.trim(); v.text = i.value.slice(0, 40); const has = !!v.text.trim(); if (had !== has) auto(has); save(); paint(); });
+        i.addEventListener('input', () => { const had = !!v.text.trim(); v.text = i.value.slice(0, 40); const has = !!v.text.trim(); if (had !== has) auto(has); redraw(); paint(); });
         i.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) i.blur(); });
       }
       if (o.sub) rich(el('p', 'tip', d), o.sub);
@@ -746,22 +743,42 @@ export function createUI(root) {
       if (o.opts) { const w = el('div', 'opts', d); for (const [k, t] of o.opts) check(w, t, () => v[k], (b) => { v[k] = b; auto(picked()); }, 'small'); }
     }
     host.append(bye); bye.setAttribute('role', 'status'); paint();
+    // 印出來的樣子：邊填邊看
+    const out = el('div', 'print', host), sheet = el('canvas', 'a4', out), side = el('div', 'how', out);
+    sheet.setAttribute('role', 'img'); sheet.setAttribute('aria-label', '印出來的樣子：一張 A4，上面是我們家的約定');
+    rich(el('p', 'big', side), '印一張，貼在家裡'); rich(el('p', '', side), '沒填的地方會留一條線，印出來再用筆寫。');
+    const b = el('button', 'btn pdf', side), said = el('p', 'tip', side); b.type = 'button'; b.textContent = '下載 PDF'; b.disabled = true; said.setAttribute('role', 'status');
+    let res = null, timer = 0;
+    redraw = () => { clearTimeout(timer); timer = setTimeout(() => { if (res && sheet.isConnected) drawPlan(sheet, plan, res, .3); }, 160); };
+    preparePlan(TODO.map((o) => o.art)).then((v) => { res = v; b.disabled = false; drawPlan(sheet, plan, res, .3); });
+    b.addEventListener('click', async () => {
+      const name = '我們家的約定.pdf';
+      try {
+        const blob = planPdf(plan, res), file = new File([blob], name, { type: 'application/pdf' });
+        // 手機：叫出分享面板，可以直接列印或存到檔案；電腦：直接下載
+        if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60e3);
+        rich(said, '做好了。到「下載項目」找「我們家的約定」，用 A4 紙印。');
+      } catch { rich(said, '這個瀏覽器做不出 PDF。請改用 Safari 或 Chrome 打開。'); }
+    });
   }
   // days：[{ day, name, items }]。plan.meet 是故事裡約好的地點，寫成一行小提示
   api.ending = ({ title, lines = [], days, notes = [], plan = {}, wipe }) => inTurn(() => new Promise((done) => {
     root.classList.add('closing'); keyHandler = null;
     const c = el('div', 'cover end', root, `<div class="scroll"><article class="paper sheet"><div class="art">${chapterArt('end')}</div><h2></h2>
-      <section class="diary"><h3>七天的紀錄</h3></section>
-      <section class="plan"><h3>跟家人現在就做的三件事</h3><p class="where"></p><div class="cards"></div><div class="wipe"></div></section>
+      <section class="diary"><h3>七天的紀錄</h3></section><div class="wipe"></div>
+      <section class="plan"><h3>跟家人現在就做的三件事</h3><p class="where"></p><div class="cards"></div></section>
       <section class="promo"><div class="say"><h3><span class="phrase">這只是遊戲，</span><span class="phrase">但防災避難的準備是需要有的</span></h3>
       <p class="fact">飲用水每人每天至少 3 公升，準備 7 天份。</p><p class="small">出處：國防部《臺灣全民安全指引》。遊戲裡的「份」只是計數。</p>
       <p>找最近的避難處、跟家人約好集合點、收到可疑訊息先查一下。這三件事，「台灣防災避難包」沒有網路也能做。</p><p class="small">永久免費，沒有廣告，不用帳號。</p>
       <a class="btn go" href="${storeUrl()}" target="_blank" rel="noopener noreferrer">下載台灣防災避難包 App</a></div>
       <figure>${PROMO_QR}<figcaption>用手機掃描</figcaption></figure><p class="by">一創系統製作，非官方 App</p></section>
       <div class="lines"></div>${REPO && `<p class="src">這個遊戲以 MIT 授權公開，歡迎改成你自己的版本。<a href="${REPO}" target="_blank" rel="noopener noreferrer">到 GitHub 看原始碼</a></p>`}<details class="lic"><summary>授權</summary><p>遊戲本身和 3D 畫面使用的 three.js，都是 MIT 授權。以下是兩份授權原文。</p><pre></pre></details><p class="ver"></p><button type="button" class="btn main">回到標題</button></article></div>`);
-    c.querySelector('h2').textContent = title || '第七天，晚上';
+    c.querySelector('h2').textContent = title || '天亮了';
     for (const p of c.querySelectorAll('.promo p')) rich(p, p.textContent);
-    sayings(c.querySelector('.where'), ['只存在這台裝置，不會上傳。', '共用的電腦，玩完請清除。']);
+    sayings(c.querySelector('.where'), ['你填的字不會存，也不會上傳。', '關掉就沒了，記得下載 PDF。']);
     const diary = c.querySelector('.diary');
     const list = (days || (notes.length ? [{ day: 7, items: notes }] : [])).filter((d) => d && d.items && d.items.length).sort((a, b) => a.day - b.day);
     for (const d of list) {
@@ -774,34 +791,27 @@ export function createUI(root) {
     diary.hidden = !list.length;
     const cards = c.querySelector('.cards'), hint = plan.meet ? `小晴和小宇約的是「${plan.meet}」。` : '';
     planCards(cards, hint);
-    // 共用的電腦：把填過的字、七天的紀錄和進度一起清掉。先問一次
+    // 共用的電腦：把七天的紀錄和進度清掉。先問一次
     const area = c.querySelector('.wipe');
     const idle = () => {
-      area.replaceChildren(); const b = el('button', 'plain', area); b.type = 'button'; b.textContent = '清除我填的內容';
+      area.replaceChildren(); const b = el('button', 'plain', area); b.type = 'button'; b.textContent = '清除紀錄和進度';
       b.addEventListener('click', () => {
         area.replaceChildren(); area.classList.add('sure');
-        const p = el('p', '', area), row = el('div', 'row', area); rich(p, '你填的字、七天的紀錄和遊戲進度都會清掉，不能復原。');
+        const p = el('p', '', area), row = el('div', 'row', area); rich(p, '七天的紀錄和遊戲進度都會清掉，不能復原。');
         const no = el('button', 'btn', row), ok = el('button', 'btn go', row); no.type = ok.type = 'button'; no.textContent = '先不要'; ok.textContent = '確定清除';
         no.addEventListener('click', () => { area.classList.remove('sure'); idle(); area.firstChild.focus({ preventScroll: true }); });
         ok.addEventListener('click', () => {
-          try { localStorage.removeItem(PLAN); } catch { /* 無痕模式：本來就沒有存 */ }
-          wipe?.(); cards.replaceChildren(); planCards(cards, ''); diary.hidden = true; area.classList.remove('sure'); area.replaceChildren();
+          wipe?.(); diary.hidden = true; area.classList.remove('sure'); area.replaceChildren();
           const t = el('p', '', area); t.tabIndex = -1; t.setAttribute('role', 'status'); sayings(t, ['清掉了。', '這台裝置上沒有留下你的紀錄。'], true); t.focus({ preventScroll: true }); t.scrollIntoView({ block: 'center' });   // 上面的紀錄收起來了，畫面要跟著移回來
-          cards.addEventListener('input', idle, { once: true });   // 清完又有人接著填：清除按鈕要回來
         });
         no.focus({ preventScroll: true });
       });
     };
     idle();
-    // 另一個分頁清掉了，這一頁也要跟著清，不然再動一下又會寫回去
-    const elsewhere = (e) => {
-      if (!c.isConnected) return removeEventListener('storage', elsewhere);
-      if (e.key !== null && !(e.key === PLAN && e.newValue === null)) return;
-      cards.replaceChildren(); planCards(cards, ''); diary.hidden = true; area.classList.remove('sure'); idle();
-    };
-    addEventListener('storage', elsewhere);
+    try { localStorage.removeItem(PLAN); } catch { /* 無痕模式 */ }   // 舊版存過的字，順手清掉
     c.querySelector('.lic pre').textContent = LICENSE.replace(/([^\n])\n(?=[^\n])/g, '$1 ');   // 原檔每行固定寬度，窄畫面會斷得很碎；段落內接起來，文字不變
-    c.querySelector('.ver').textContent = [VERSION && '版本 ' + VERSION, SITE && '官方網址 ' + SITE].filter(Boolean).join('　');
+    { const v = c.querySelector('.ver'); v.textContent = VERSION ? '版本 ' + VERSION + (SITE ? '　' : '') : '';
+      if (SITE) { const w = el('span', '', v); w.textContent = '官方網址 '; const a = el('a', '', w); a.href = SITE; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = SITE; } }
     for (const t of ['keydown', 'keyup']) c.addEventListener(t, (e) => { if (e.target instanceof Element && e.target.closest('input, a, button, summary')) e.stopPropagation(); });
     const box = c.querySelector('.lines');
     for (const s of lines) {

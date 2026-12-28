@@ -33,7 +33,7 @@ uniform float uT;
 `;
 const FRAG_HEAD = `
 varying vec4 vEdge; varying vec2 vUvM; varying vec3 vPG; varying vec3 vW; varying vec3 vNw;
-uniform float uT, uGlow, uLampI, uCloud, uDim, uReply, uSI, uNap; uniform vec3 uWarm; uniform vec4 uL[LAMPS], uS[5];
+uniform float uT, uGlow, uLampI, uCloud, uDim, uSI, uNap; uniform vec3 uWarm; uniform vec4 uL[LAMPS], uS[5];
 WIN_ON
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -75,12 +75,8 @@ const CUT = `
   if(uFoot.y>0. && vW.y>.5 && vW.z>uHero.z+2.6){ float fk=smoothstep(uFoot.x,uFoot.y,gl_FragCoord.y);
     if(fk<=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard; }
 `;
-// 窗戶哪時候亮：先亮三下，再一直亮著。暫時疏散的那幾棟一直是暗的
-const WIN_ON = `uniform vec2 uFrom;
-bool napAt(vec3 w,out float sch){ sch=uNap>.5&&w.x<-11.9&&w.x>-23.&&w.z<-8.?1.:0.; return uNap>.5&&((w.x>-10.8&&w.x<-2.9&&w.z<-8.2&&w.z>-17.2)||(w.x>-10.9&&w.x<-3.7&&w.z>1.2&&w.z<6.6)); }
-float winOn(vec3 w,float sd,float sch){ if(uReply<=0.) return 0.;
-  float q=uNap>.5?uReply-(sch>.5?.2+fract(sd*7.31)*.35:3.0+max(0.,w.x)*.05+fract(sd*7.31)*.9):uReply-.25-length(w.xz-uFrom)*.045-fract(sd*7.31)*1.5;
-  return q<=0.?0.:q<1.95?.5-.5*cos(q/.65*6.28318):min(1.,.25+(q-1.95)*1.6); }`;
+// 暫時疏散的那幾棟，窗戶都是暗的
+const WIN_ON = `bool napAt(vec3 w,out float sch){ sch=uNap>.5&&w.x<-11.9&&w.x>-23.&&w.z<-8.?1.:0.; return uNap>.5&&((w.x>-10.8&&w.x<-2.9&&w.z<-8.2&&w.z>-17.2)||(w.x>-10.9&&w.x<-3.7&&w.z>1.2&&w.z<6.6)); }`;
 function cutaway(m) { // 給沒有走紙片 shader 的材質（招牌文字）
   m.onBeforeCompile = (s) => {
     s.uniforms.uHero = HERO; s.uniforms.uFoot = FOOT;
@@ -106,8 +102,7 @@ function makePaper(THREE, U, { side, sway = 0 } = {}) {
         float gl=vPG.y*uGlow;
         float sch; bool nap=napAt(vW,sch);
         if(nap) gl=0.;
-        if(uReply>0.&&!nap){ float sd=(vPG.x-floor(vPG.x+.02))/.4; if(sd>.04&&sd<1.){ float on=winOn(vW,sd,sch)*(uNap>.5?1.3:1.); gl=max(gl,on*max(vPG.y,.6)); } }
-        totalEmissiveRadiance+=uWarm*gl*(uReply>0.&&uNap>.5?vec3(.92,.74,.55):vec3(1.));
+        totalEmissiveRadiance+=uWarm*gl;
         if(uSI>.001){ vec3 sum=vec3(0.); vec3 N=normalize(vNw);
           for(int i=0;i<5;i++){ if(uS[i].w<.1) continue; vec3 L=uS[i].xyz-vW; float dd=length(L); float a=max(0.,1.-dd/uS[i].w); sum+=a*a*(max(dot(N,L/dd),0.)*.8+.2); }
           totalEmissiveRadiance+=diffuseColor.rgb*uWarm*sum*uSI; }
@@ -143,6 +138,10 @@ function plate(g, w, h, bg, bd, lw = 0) { g.fillStyle = bg; g.fillRect(-3, -3, w
 
 // 這幾組東西出現時才會擋路
 const DYN = new Set(['closed', 'truck', 'scoot', 'scootAside', 'hold', 'bus', 'gap', 'table', 'mat0', 'fold', 'pigeon', 'wheelT', 'wheelS']);
+
+const familyArt = (g, W, H) => { plate(g, W, H, '#fbefd8'); [['#3d5475', .2, 1], ['#dd7d62', .4, .95], ['#6d95b5', .62, .82], ['#f2c95a', .8, .62]].forEach(([c, x, k]) => { g.fillStyle = c; g.fillRect(W * (x - .08), H * (1 - .5 * k), W * .16, H); g.fillStyle = '#f0c9a4'; g.beginPath(); g.arc(W * x, H * (1 - .5 * k) - H * .1, H * .115, 0, TAU); g.fill(); g.fillStyle = '#4a4550'; g.beginPath(); g.arc(W * x, H * (1 - .5 * k) - H * .13, H * .115, PI, 0); g.fill(); }); };
+// 家裡那台收音機：第六天帶去體育館的也是它
+const radioArt = (b) => { b.box(0, 0, 0, .56, .34, .2, '#c8604c'); b.card(-.12, .06, .103, .25, .22, '#7b4238', {}); for (let i = 0; i < 4; i++) b.card(-.12, .09 + i * .045, .106, .22, .014, C.apricot, { edge: 0 }); b.card(.15, .19, .103, .19, .09, C.cream, { glow: .8 }); b.cyl(.15, .1, .1, .045, .045, .001, 6, C.paper); b.at(.15, .11, .1, 0, () => b.cyl(0, 0, 0, .05, .045, .04, 7, C.paper), 1, PI / 2); b.rod([.24, .34, 0], [.52, .84, -.04], .009, C.steelD); b.rod([-.2, .34, 0], [-.2, .42, 0], .015, C.ink); b.rod([.2, .34, 0], [.2, .42, 0], .015, C.ink); b.rod([-.2, .42, 0], [.2, .42, 0], .018, C.ink); };
 
 // ---------------------------------------------------------------- 紙片組裝器
 class Builder {
@@ -247,6 +246,23 @@ class Builder {
   round(x, z, r) { const p = this.pt([x, 0, z]); this.rounds.push([p[0], p[2], r]); }
   lamp(x, y, z, r) { const p = this.pt([x, y, z]); this.lamps.push([p[0], p[1], p[2], r]); }
 
+  // 矮台、墊子、地墊有多高：每 10 公分記一格，人站上去鞋子才不會陷進去
+  steps() {
+    const S = .1, H = new Map();
+    for (const [full, L] of Object.entries(this.layers)) {
+      const [n, tag] = full.split('@'); if ((n !== 'paper' && n !== 'ground') || (tag && !['beds', 'mats', 'mat0', 'stop'].includes(tag))) continue;
+      for (let i = 0; i < L.i.length; i += 3) {
+        const [a, b, c] = [L.i[i] * 3, L.i[i + 1] * 3, L.i[i + 2] * 3], P = L.p, top = Math.max(P[a + 1], P[b + 1], P[c + 1]);
+        if (top < .015 || top > .13 || L.n[a + 1] < .9) continue;
+        const e = (p, q, x, z) => (P[q + 2] - P[p + 2]) * (x - P[p]) - (P[q] - P[p]) * (z - P[p + 2]), X = [P[a], P[b], P[c]], Z = [P[a + 2], P[b + 2], P[c + 2]];
+        for (let x = Math.ceil(Math.min(...X) / S); x * S <= Math.max(...X); x++) for (let z = Math.ceil(Math.min(...Z) / S); z * S <= Math.max(...Z); z++) {
+          if (e(a, b, x * S, z * S) < 0 || e(b, c, x * S, z * S) < 0 || e(c, a, x * S, z * S) < 0) continue;
+          const k = x * 1000 + z; if (!H.has(k)) H.set(k, []); H.get(k).push([top, tag]);
+        }
+      }
+    }
+    return (x, z, shown) => { let y = 0; for (const [h, t] of H.get(Math.round(x / S) * 1000 + Math.round(z / S)) || []) if (h > y && (!t || shown[t])) y = h; return y; };
+  }
   build(group, U) {
     const T = this.T, F = (a, n) => new T.BufferAttribute(new Float32Array(a), n), out = {};
     const tex = new T.CanvasTexture(this.atlas.cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
@@ -258,11 +274,6 @@ class Builder {
         g.setAttribute('color', F(L.c, 4)); mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, ...(name !== 'shade' ? { blending: T.AdditiveBlending } : {}), ...(name === 'halo' ? { side: T.DoubleSide } : {}) });
       } else if (name === 'lume' || name === 'busGlass') { // 不受天色影響的紙：點著的燈、亮著的車窗
         g.setAttribute('color', F(L.c, 3)); mat = new T.MeshBasicMaterial({ vertexColors: true }); if (name === 'busGlass') mat.color.set('#ffe0a0');
-      } else if (name === 'winhalo') { // 最後一晚：窗戶亮起來時，牆上的一圈光
-        g.setAttribute('aWin', F(L.c, 3)); g.setAttribute('uv', F(L.t, 2));
-        mat = new T.ShaderMaterial({ uniforms: { uReply: U.uReply, uNap: U.uNap, uFrom: U.uFrom }, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-          vertexShader: 'attribute vec3 aWin; varying vec2 vQ; varying vec3 vA, vW; void main(){ vQ=uv; vA=aWin; vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-          fragmentShader: `varying vec2 vQ; varying vec3 vA, vW; uniform float uReply, uNap; ${WIN_ON} void main(){ float sch; if(napAt(vW,sch)) discard; float d=length(max(abs(vQ)-vA.yz,0.)); float k=1.-smoothstep(0.,.6,d); gl_FragColor=vec4(vec3(1.,.62,.27)*k*k*winOn(vW,vA.x,sch)*.55,1.); }` });
       } else if (name.startsWith('text')) {
         g.setAttribute('normal', F(L.n, 3)); g.setAttribute('uv', F(L.t, 2)); mat = new T.MeshLambertMaterial({ map: tex, alphaTest: .4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
         cutaway(mat); if (name.startsWith('textGlow')) { mat.emissive = new T.Color(1, 1, 1); mat.emissiveMap = tex; mat.emissiveIntensity = 0; }
@@ -271,8 +282,8 @@ class Builder {
         mat = makePaper(T, U, name === 'leaf' ? { side: T.DoubleSide, sway: 0.022 } : name === 'thin' ? { side: T.DoubleSide } : {});
       }
       const me = new T.Mesh(g, mat); me.name = `${this.id}-${full}`; me.matrixAutoUpdate = false;
-      const solid = !(name === 'shade' || name === 'beam' || name === 'halo' || name === 'winhalo' || name === 'lume' || name === 'busGlass' || name.startsWith('text')); me.castShadow = solid && name !== 'ground'; me.receiveShadow = solid || name.startsWith('text');
-      me.renderOrder = name === 'shade' ? 1 : name === 'beam' || name === 'halo' || name === 'winhalo' ? 2 : 0; group.add(me); out[full] = me; this.layers[full] = null;
+      const solid = !(name === 'shade' || name === 'beam' || name === 'halo' || name === 'lume' || name === 'busGlass' || name.startsWith('text')); me.castShadow = solid && name !== 'ground'; me.receiveShadow = solid || name.startsWith('text');
+      me.renderOrder = name === 'shade' ? 1 : name === 'beam' || name === 'halo' ? 2 : 0; group.add(me); out[full] = me; this.layers[full] = null;
     }
     return out;
   }
@@ -284,7 +295,6 @@ function windowPane(b, x, y, w, h, o = {}) {
   b.box(x, y - 0.06, 0.03, w + 0.16, h + 0.12, 0.08, fr, { skip: 'n' });
   b.wn = (b.wn || 0) + 1; b.wseed = .06 + (b.wn * .618034 % 1) * .88;
   b.card(x, y, z + 0.004, w, h, o.glass || (lit ? C.glass : C.glassD), { glow: lit, edge: 0 });
-  if (b.id === 'town' && !b.tag) { const L = b.layer('winhalo'), q = L.count, X = w / 2 + .62, Y = h / 2 + .62; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { L.p.push(...b.pt([x + i * X, y + h / 2 + j * Y, .3])); L.c.push(b.wseed, w / 2, h / 2); L.t.push(i * X, j * Y); L.count++; } L.i.push(q, q + 1, q + 2, q, q + 2, q + 3); }
   if (o.curtain !== false && b.r() < 0.6) { const cw = w * b.r(0.18, 0.34), cc = b.pick([C.cream, C.pink, C.sky, C.apricot, C.paper]); b.card(x - w / 2 + cw / 2, y, z + 0.008, cw, h, cc, { glow: lit * 0.55, pat: PAT.tin }); if (b.r() < 0.6) b.card(x + w / 2 - cw / 2, y, z + 0.008, cw, h, cc, { glow: lit * 0.55, pat: PAT.tin }); }
   const a = x - w / 2; b.face([[a + w * .56, y, z + .012], [a + w * .7, y, z + .012], [a + w * .92, y + h, z + .012], [a + w * .78, y + h, z + .012]], '#d9e8e6', { edge: 0, glow: lit * .9 }); b.wseed = 0;
   b.card(x, y, z + 0.018, 0.05, h, fr, { edge: 0 }); if (h > 1.1) b.card(x, y + h * 0.68, z + 0.018, w, 0.045, fr, { edge: 0 });
@@ -453,7 +463,7 @@ function buildTown(b) {
   b.box(S, 0, -15.4, 10.4, 6.1, 5, '#f4dcb0', { pat: PAT.tile, skip: 'n', top: '#e6cda2' }); parapet(b, S, 6.1, -15.4, 10.6, 5.2, .45, C.coral);
   b.at(S, 0, -12.9, 0, () => {
     for (let f = 0; f < 2; f++) { // 走廊
-      const y = f * 3 + .1; b.box(0, y + 2.72, .45, 10.6, .22, 1.0, C.coral, { bottom: true, skip: 'n' }); for (let i = 0; i <= 5; i++) if (f || Math.abs(i - 2.5) > .6) b.box(-5.0 + i * 2, y - .1, .8, .3, 2.85, .3, C.paper);
+      const y = f * 3 + .1; b.box(0, y + 2.72, .45, 10.6, .22, 1.0, C.coral, { bottom: true, skip: 'n' }); for (let i = 0; i <= 5; i++) if (f || Math.abs(i - 2.5) > .6) b.box(-5.0 + i * 2, y - .1, .8, .3, 2.85, .284, C.paper);
       for (let i = 0; i < 5; i++) { const X = -4 + i * 2; if (!f && i === 2) continue; b.box(X, y - .02, .8, 1.7, .78, .1, f ? '#e59b76' : '#efc27f'); b.box(X, y + .76, .8, 1.74, .07, .16, C.paper); windowPane(b, X, y + 1.0, 1.5, 1.15, { frame: C.teal, lit: b.r(.3, .8) }); }
     }
     doorLeaf(b, 0, 1.7, 2.3, C.tealD, { panel: C.glass, frame: C.coral, glow: .35 }); b.box(0, 0, .5, 2.3, .06, 1.2, C.walk2);
@@ -477,7 +487,7 @@ function buildTown(b) {
     b.box(0, 0, .04, 7.5, .5, .1, '#b98a72', { pat: PAT.tile, skip: 'n' });
     for (let f = 1; f < 4; f++) { const y = f * 2.6;
       b.box(0, y - .06, .06, 7.5, .14, .14, C.paper, { skip: 'n' });
-      b.box(-1.95, y, .45, 3.0, .14, .9, C.paper, { bottom: true, skip: 'n' }); b.box(-1.95, y + .14, .86, 3.0, .56, .08, b.pick(['#e29a78', '#dfae8e']), {}); for (const s of [-1, 1]) b.box(-1.95 + s * 1.46, y + .14, .45, .08, .56, .8, '#e29a78', { skip: 'n' });
+      b.box(-1.95, y, .45, 3.0, .14, .9, C.paper, { bottom: true, skip: 'n' }); b.box(-1.95, y + .14, .86, 3.0, .56, .08, b.pick(['#e29a78', '#dfae8e']), {}); for (const s of [-1, 1]) b.box(-1.95 + s * 1.455, y + .14, .45, .08, .56, .8, '#e29a78', { skip: 'n' });
       b.box(-1.95, y + .82, .86, 3.0, .05, .05, C.tealD, { edge: 0 }); for (let i = 0; i < 9; i++) b.box(-3.35 + i * .35, y + .7, .86, .03, .13, .03, C.tealD, { edge: 0, skip: 'nt' });
       windowPane(b, -1.95, y + .35, 2.1, 1.75, { frame: C.tealD, lit: [0, .85, .5, .95][f] }); if (f !== 2) laundry(b, -1.95, y + 2.2, .6, 2.5); else for (let i = 0; i < 4; i++) pot(b, -3 + i * .7, y + .14, .62, .9);
       windowPane(b, .75, y + .95, .75, 1.0, { frame: C.white, lit: f === 2 ? .7 : 0 }); windowPane(b, 2.45, y + .85, 1.35, 1.2, { grille: C.steel, lit: [0, .3, .9, 0][f], awning: f === 3 ? C.teal : 0 }); aircon(b, 1.38, y + .2);
@@ -510,7 +520,7 @@ function buildTown(b) {
   b.soft(D, -13.6, 8.6, 8, .9, .5, .004); b.box(D, 0, -13.7, 8.6, 15.8, 8, '#a9bfcf', { pat: PAT.tile, skip: 'n', top: C.walk2 }); parapet(b, D, 15.8, -13.7, 8.8, 8.2, .6, C.paper); b.block(D, -13.7, 8.6, 8);
   waterTank(b, D - 2, 15.8, -13); waterTank(b, D + 2, 15.8, -13);
   b.at(D, 0, -9.7, 0, () => {
-    for (const s of [-1, 1]) b.box(s * 4.0, 0, .12, .7, 15.8, .3, '#e9dcc6', { pat: PAT.tile, skip: 'n' });
+    for (const s of [-1, 1]) b.box(s * 4.0, 0, .12, .7, 15.79, .3, '#e9dcc6', { pat: PAT.tile, skip: 'n' });
     for (let f = 1; f < 6; f++) { const y = f * 2.6 + .35; b.box(0, y, .1, 7.4, .16, .28, C.paper, { skip: 'n' }); for (const x of [-2.5, 0, 2.5]) { if (x === 0) { b.box(x, y + .1, .42, 1.9, .12, .8, C.paper, { bottom: true, skip: 'n' }); b.box(x, y + .22, .8, 1.9, .5, .06, C.navy); windowPane(b, x, y + .4, 1.4, 1.7, { frame: C.navy }); if (f % 2) pot(b, .6, y + .22, .5, .8); } else { windowPane(b, x, y + .72, 1.4, 1.25, { frame: C.navy, box: b.r() < .35 ? C.paper : 0 }); aircon(b, x + (x < 0 ? 1.05 : -1.05), y + .25); } } }
     // 大廳與地下室入口
     b.box(0, 0, .06, 7.4, 2.85, .14, '#d9c7a8', { pat: PAT.floor, skip: 'n' }); b.box(0, 2.72, .75, 7.6, .26, 1.6, C.navy, { bottom: true, top: '#54709a' }); for (const s of [-3.55, 3.55]) { b.box(s, 0, 1.35, .3, 2.72, .3, C.paper, { pat: PAT.tile }); b.block(s, 1.35, .3, .3); }
@@ -521,7 +531,7 @@ function buildTown(b) {
     b.box(-.2, 2.98, .95, 4.4, 1.1, .16, C.navy); b.sign(-.2, 3.03, 1.04, 4.28, 1.0, shelterSign, { layer: 'textGlowS', ppm: 100 });
     b.lamp(-.2, 2.6, 1.8, 6.5); pot(b, 3.0, 0, 1.0, 1.5, 1); pot(b, -3.0, 0, .8, 1.6, 1); b.block(3, 1, .4, .4); b.block(-3, .8, .4, .4);
   });
-  b.box(D - 4.85, 3.6, -8.7, 1.0, 3.6, .14, C.navy, { bottom: true }); b.sign(D - 4.85, 3.65, -8.62, .92, 3.5, shelterSign, { layer: 'textGlowS', ppm: 100 }); b.box(D - 4.3, 6.7, -9.1, .1, .08, .9, C.steelD, { edge: 0 });
+  b.box(D - 4.85, 3.6, -8.7, 1.0, 3.6, .14, C.navy, { bottom: true }); b.sign(D - 4.85, 3.65, -8.62, .92, 3.5, shelterSign, { layer: 'textGlowS', ppm: 100 }); b.box(D - 4.306, 6.7, -9.1, .1, .08, .9, C.steelD, { edge: 0 });
   // 路邊立牌
   b.cyl(13.4, 0, -7.6, .05, .05, 1.5, 6, C.steelD); b.box(13.4, 1.25, -7.55, .8, 1.35, .07, C.navy); b.sign(13.4, 1.29, -7.505, .72, 1.27, (g, w, h) => { shelterSign(g, w, h); }, { layer: 'textGlowS', ppm: 170 }); b.cyl(13.4, 0, -7.6, .24, .2, .1, 6, C.paper); b.round(13.4, -7.6, .22); b.soft(13.4, -7.6, .3, .3, .25, .3);
 
@@ -530,7 +540,7 @@ function buildTown(b) {
   b.soft(M, 4.1, 8, 5.4, .8, .5, .004); b.box(M, 0, 4.1, 8, 3.3, 5.4, '#f0dcb4', { pat: PAT.plank, top: C.walk2, topPat: PAT.floor }); parapet(b, M, 3.3, 4.1, 8.1, 5.5, .28, C.woodL); b.block(M, 4.1, 8, 5.4);
   b.tagged('shopTop', () => { aircon(b, M + 2.6, 3.32, 2.6); waterTank(b, M - 2.6, 3.3, 3.1, .62); b.box(M + .6, 3.3, 3.2, 1.6, .6, 1.4, C.steel, { pat: PAT.tin }); for (let i = 0; i < 3; i++) pot(b, M + 1.8 + i * .5, 3.3, 5.8, .9); });   // 校門口的遠鏡頭會收起來
   b.at(M, 0, 6.8, 0, () => {
-    b.card(0, 0, .02, 7.4, 2.6, C.woodD, { edge: 0 }); b.box(0, 2.6, .06, 8.0, .7, .14, C.woodL, { skip: 'n' });
+    b.card(0, 0, .02, 7.4, 2.6, C.woodD, { edge: 0 }); b.box(0, 2.6, .06, 7.99, .694, .14, C.woodL, { skip: 'n' });
     for (const x of [-2.75, 2.35]) { windowPane(b, x, .62, 2.0, 1.75, { frame: C.woodL, lit: 1, curtain: false }); for (let r = 0; r < 3; r++) { b.card(x, .72 + r * .55, .096, 1.9, .04, C.woodD, { edge: 0 }); for (let i = 0; i < 8; i++) b.card(x - .84 + i * .24, .76 + r * .55, .1, .17, b.r(.2, .36), b.pick([C.coral, C.yellow, C.teal, C.sage, C.white, C.lilac]), { glow: .35 }); } b.box(x, 0, .12, 2.3, .55, .2, C.woodL, { pat: PAT.plank, skip: 'n' }); }
     b.box(-.25, 0, .05, 2.1, 2.55, .12, C.woodL, { skip: 'n' }); b.card(-.25, 0, .115, 1.8, 2.35, '#e9c58c', { glow: .85, edge: 0 }); for (const s of [-1, 1]) { b.card(-.25 + s * .68, .05, .125, .42, 2.25, C.glass, { glow: .5 }); b.card(-.25 + s * .68, .9, .13, .42, .06, C.woodL, { edge: 0 }); } b.card(-.25, 1.85, .14, 1.7, .5, C.navy, {}); for (let i = 1; i < 4; i++) b.card(-1.1 + i * .43, 1.85, .145, .02, .42, C.paper, { edge: 0 });
     awning(b, 0, 2.75, 7.9, 1.25, .5, C.teal, C.paper); b.box(0, 2.95, .3, 5.4, .95, .16, C.woodD, { bottom: true }); b.sign(0, 3.0, .385, 5.26, .85, (g, w, h) => { plate(g, w, h, '#f9edd2', '#8a5d3e', 4); txt(g, '林記雜貨', w / 2, h / 2, h * .74, '#a9483a', 900); for (const s of [.1, .9]) { g.fillStyle = '#e3ab4a'; g.beginPath(); g.arc(w * s, h / 2, h * .22, 0, TAU); g.fill(); g.fillStyle = '#7fa668'; g.beginPath(); g.ellipse(w * s + h * .1, h * .27, h * .13, h * .06, -.5, 0, TAU); g.fill(); } }, { glow: true });
@@ -545,7 +555,7 @@ function buildTown(b) {
   b.soft(N, 3.6, 6.8, 4.2, .8, .5, .004); b.box(N, 0, 3.6, 6.8, 2.75, 4.2, C.brick, { pat: PAT.brick }); b.block(N, 3.6, 6.8, 4.2); gable(b, N, 2.75, 3.6, 6.8, 4.2, 1.45, .5, '#b8664c', C.brick, { wallPat: PAT.brick, trim: C.woodL, ridge: '#9a4f3b' });
   b.box(N + 2.1, 3.3, 2.7, .5, 1.3, .5, C.brick, { pat: PAT.brick }); b.box(N + 2.1, 4.6, 2.7, .62, .1, .62, C.paper);
   b.at(N, 0, 5.7, 0, () => {
-    b.box(0, 0, .05, 6.86, .32, .1, C.walk2, { skip: 'n' }); b.box(0, 0, .04, 1.7, 2.5, .1, C.woodL, { skip: 'n' }); for (const s of [-1, 1]) { b.card(s * .37, .05, .1, .7, 2.1, C.woodD, { pat: PAT.plank }); b.card(s * .37, 1.1, .106, .5, .85, C.apricot, { glow: .75 }); for (let i = 1; i < 3; i++) b.card(s * .37 - .25 + i * .167, 1.1, .11, .025, .85, C.woodD, { edge: 0 }); b.card(s * .37, 1.5, .11, .5, .025, C.woodD, { edge: 0 }); b.sign(s * 1.02, .75, .1, .24, 1.4, (g, w, h) => { g.fillStyle = '#c8503f'; g.fillRect(-3, -3, w + 6, h + 6); [...(s < 0 ? '春風入院' : '歲歲平安')].forEach((c, i) => txt(g, c, w / 2, h * (i + .5) / 4, w * .78, '#f6dfa4', 700)); }, { ppm: 150 }); }
+    b.box(0, 0, .05, 6.86, .32, .1, C.walk2, { skip: 'n' }); b.box(0, 0, .055, 1.7, 2.5, .1, C.woodL, { skip: 'n' }); for (const s of [-1, 1]) { b.card(s * .37, .05, .115, .7, 2.1, C.woodD, { pat: PAT.plank }); b.card(s * .37, 1.1, .121, .5, .85, C.apricot, { glow: .75 }); for (let i = 1; i < 3; i++) b.card(s * .37 - .25 + i * .167, 1.1, .126, .025, .85, C.woodD, { edge: 0 }); b.card(s * .37, 1.5, .126, .5, .025, C.woodD, { edge: 0 }); b.sign(s * 1.02, .75, .1, .24, 1.4, (g, w, h) => { g.fillStyle = '#c8503f'; g.fillRect(-3, -3, w + 6, h + 6); [...(s < 0 ? '春風入院' : '歲歲平安')].forEach((c, i) => txt(g, c, w / 2, h * (i + .5) / 4, w * .78, '#f6dfa4', 700)); }, { ppm: 150 }); }
     windowPane(b, -2.35, .95, 1.4, 1.1, { frame: C.woodL, lit: .85, box: C.woodL }); windowPane(b, 2.35, .95, 1.4, 1.1, { frame: C.woodL, lit: .85 }); awning(b, 0, 2.66, 1.75, .6, .12, C.woodL);
     b.box(1.45, 0, .5, .4, .42, .4, C.woodL); b.block(1.5, .5, .45, .5); for (const [x, k] of [[-3.0, 0], [-2.45, 2], [-1.9, 4], [2.2, 1], [2.75, 2], [3.25, 3]]) pot(b, x, 0, .48, 1.2, k); b.block(-2.45, .45, 1.6, .5); b.block(2.75, .45, 1.6, .5);
     for (const s of [-1, 1]) { b.ball(s * 1.45, 2.05, .35, .17, C.coral, { low: true, sy: 1.15, glow: .55, wob: 0 }); b.box(s * 1.45, 2.24, .35, .12, .05, .12, C.yellow, { edge: 0 }); } b.lamp(0, 2.1, .8, 5);
@@ -585,7 +595,7 @@ function buildTown(b) {
   b.at(14.3, 0, 7.5, 0, () => { b.soft(0, 0, 1.5, .2, .25, .32); for (const s of [-1, 1]) b.box(s * .72, 0, 0, .09, 2.0, .09, C.woodD); b.box(0, .75, 0, 1.55, 1.1, .08, C.woodL); b.prism([[-.24, 1.96], [.24, 1.96], [0, 2.2]], 0, 1.8, C.leafD); b.sign(0, .81, .045, 1.42, .98, (g, w, h) => { plate(g, w, h, '#c79c68'); g.fillStyle = '#5f8a5c'; g.fillRect(0, 0, w, h * .2); txt(g, '里辦公告欄', w / 2, h * .105, h * .14, '#fff6e2', 800); const pp = [[.06, .27, .27, .62, '#fffaf0'], [.37, .27, .3, .3, '#fbe6a8'], [.37, .62, .3, .3, '#dbe9e6'], [.71, .27, .23, .64, '#f7d2c2']]; for (const [x, y, ww, hh, c] of pp) { g.fillStyle = 'rgba(80,50,30,.25)'; g.fillRect(x * w + 2, y * h + 3, ww * w, hh * h); g.fillStyle = c; g.fillRect(x * w, y * h, ww * w, hh * h); g.fillStyle = 'rgba(74,69,80,.55)'; for (let k = 1; k < hh * 12; k++) g.fillRect((x + .03) * w, (y + k * .075) * h, (ww - .06 - (k % 3) * .03) * w, 2); g.fillStyle = '#dd7d62'; g.beginPath(); g.arc((x + ww / 2) * w, y * h + 3, 4, 0, TAU); g.fill(); } }, { ppm: 170 }); b.block(0, 0, 1.65, .25); });
 
   // ---- 南側人行道：公車站、欄杆、小河
-  b.flat(0, 17.0, 110, 1.7, -.03, '#b2c088', { ...G, pat: PAT.grass, edge: 0 }); b.box(0, -.12, 18.2, 110, .1, .7, C.walk2, { ...G }); b.flat(0, 20.5, 110, 4.2, -.09, '#8fbcc4', { ...G, edge: 0 }); for (let i = 0; i < 70; i++) { const x = b.r(-30, 30), z = b.r(18.9, 22.2), w = b.r(.5, 1.6); b.face([[x - w / 2, -.08, z], [x, -.08, z + .09], [x + w / 2, -.08, z], [x, -.08, z - .06]], b.pick(['#b8d8da', '#a5cbd0', '#7fb0ba']), { ...G, edge: 0 }); }
+  b.flat(0, 17.0, 110, 1.7, -.03, '#b2c088', { ...G, pat: PAT.grass, edge: 0 }); b.box(0, -.12, 18.2, 110, .1, .7, C.walk2, { ...G }); b.flat(0, 20.5, 110, 4.2, -.09, '#8fbcc4', { ...G, edge: 0 }); for (let i = 0; i < 70; i++) { const x = b.r(-30, 30), z = b.r(18.9, 22.2), w = b.r(.5, 1.6), y = -.08 + i * .0008; b.face([[x - w / 2, y, z], [x, y, z + .09], [x + w / 2, y, z], [x, y, z - .06]], b.pick(['#b8d8da', '#a5cbd0', '#7fb0ba']), { ...G, edge: 0 }); }
   b.flat(0, 28, 120, 11, -.08, '#a9bd80', { ...G, pat: PAT.grass, edge: 0 });
   for (let i = 0; i < 39; i++) { const x = -23 + i * 1.2; b.box(x, 0, 16.15, .1, .72, .1, C.paper); } for (const y of [.32, .62]) b.box(0, y, 16.15, 46.4, .07, .05, C.paper); b.soft(0, 16.15, 46, .1, .22, .25);
   for (let i = 0; i < 26; i++) { const x = -29 + i * 2.3 + b.r(-.4, .4); bush(b, x, 17.1 + b.r(-.2, .3), b.r(.6, 1.3), b.pick([C.leaf, C.leafD, C.olive])); }
@@ -635,7 +645,7 @@ function buildTown(b) {
   return {
     size: { w: 46, d: 36 }, bounds: [-22.9, 22.9, -17.2, 15.95], view: { dist: 15.4, height: 14.6, fov: 40 },
     spots: { entry: [H - .5, -7.3, 0], homeDoor: [H - .5, -7.3, 0], chenDoor: [N, 7.5, 0], storeDoor: [M - .25, 9.0, 0], centerDoor: [K, 9.0, 0], schoolDoor: [S, -7.7, 0], shelterDoor: [D - .2, -7.2, 0], park: [px, 4.3, 0], corner: [3.3, 7.3, 0], cornerIn: [2.75, 5.5, .3], busStop: [6.1, 14.5, 0], alley: [0, -13, 0], gate: [-5.2, -7.0, -.5], kerb: [-3.4, 14.4, 2.2], benchSeat: [8.75, 2.42, 0, 'chair'], benchSide: [9.9, 3.2, -.6], alleyMate: [.95, -12.9, -.3],
-      signal: [-9, 15.2, 0], chenWin: [-5.9, 8.3, 0], yiWin: [.95, -12.2, 0], storeWin: [-16.2, 8.6, 0], centerWin: [20.2, 8.6, 0], shelterWin: [20.3, -7.9, 0], pigeon: [3.2, 5.4, 0], mirror: [-2.95, .1, 0], laundry: [-4.0, -7.0, 0], gateFront: [-17.3, -6.0, PI], gapTop: [-11.9, -1.0, 0], gapBottom: [-11.9, 7.4, 0], busDoor: [6.55, 13.55, .1], frogSide: [5.35, 13.95, .95], busSide: [8.0, 14.0, -.45], meetA: [4.75, 14.35, 1.2], meetB: [4.0, 14.75, 1.15], meetC: [3.3, 14.2, 1.1], reunion: [-17.55, -6.4, 0], seeA: [-18.8, -6.5, .8], seeB: [-18.35, -7.6, .6], seeC: [-16.45, -7.65, -.6], gateSide: [-15.7, -7.0, -.7],  wheel: [-6.2, 8.2, 0], photoA: [3.3, 5.6, 0], photoB: [-2.95, 3.4, 0], photoC: [6.1, 14.5, 0], },
+      signal: [-9, 15.2, 0], chenWin: [-5.9, 8.3, 0], yiWin: [.95, -12.2, 0], storeWin: [-16.2, 8.6, 0], centerWin: [20.2, 8.6, 0], shelterWin: [20.3, -7.9, 0], pigeon: [3.2, 5.4, 0], mirror: [-2.95, .1, 0], laundry: [-4.0, -7.0, 0], gateFront: [-17.3, -6.0, PI], gapTop: [-11.9, -1.0, 0], gapBottom: [-11.9, 7.4, 0], busDoor: [6.55, 13.55, .1], frogSide: [5.35, 13.95, .95], busSide: [8.15, 14.3, -.45], meetA: [4.75, 14.35, 1.2], meetB: [4.0, 14.75, 1.15], meetC: [3.3, 14.2, 1.1], reunion: [-17.55, -6.4, 0], seeA: [-18.8, -6.5, .8], seeB: [-18.35, -7.6, .6], seeC: [-16.45, -7.65, -.6], gateSide: [-15.7, -7.0, -.7],  wheel: [-6.2, 8.2, 0], photoA: [3.3, 5.6, 0], photoB: [-2.95, 3.4, 0], photoC: [6.1, 14.5, 0], },
     marks: { wall1: [1.2, -16.0], wall2: [-3.3, -8.4], wall3: [2.8, 2.4], sky: [.2, -9.6], convoyFar: [0, 1.6], gate: [S + .4, -5.6], stop: [6.8, 12.6], ring: [3.2, 4.4], gap: [-11.7, 3.4], start: [8.4, 13.4], arrive: [6.2, 12.9], peer: [5.9, 14.2], lights: [0, -.6], lightsSchool: [-17.3, -9.4], lightsFar: [9.8, -9.4] },
     doors: [
       { id: 'home', x: H - .5, z: -8.9, to: 'home', label: '我家', ox: H - .5, oy: 0, oz: -9.4, ow: 1.5, oh: 2.4 },
@@ -651,7 +661,7 @@ function buildTown(b) {
       { id: 'wall1', x: 2.4, z: -16.6, label: '巷尾的牆', o: [1.6, .7, -17.5, 1.2, 1.5, .3] },
       { id: 'wall2', x: -3.35, z: -8.7, label: '鐵捲門', o: [-4.1, .6, -9.45, 1.3, 1.5, .3] },
       { id: 'wall3', x: 2.95, z: 2.1, label: '路口的木牌', o: [2.7, .5, 1.45, 1.3, 1.5, .3] },
-      { id: 'lampChen', x: -5.9, z: 8.3, label: '陳奶奶的窗台', o: [-4.95, .7, 5.9, 1.6, 1.5, .5] }, { id: 'lampYi', x: .95, z: -12.2, label: '小怡家的窗台', o: [2.5, .8, -12.45, .8, 1.4, 1.1] }, { id: 'lampStore', x: -16.2, z: 8.6, label: '林記的窗台', o: [-15.7, .5, 7.5, 1.6, 1.5, .8] }, { id: 'lampCenter', x: 20.2, z: 8.6, label: '活動中心的窗台', o: [20.85, .7, 6.8, 1.9, 1.7, .5] }, { id: 'lampShelter', x: 20.3, z: -7.9, label: '大樓的窗台', o: [20.75, .5, -9.4, 1.7, 1.8, .6] },
+      { id: 'lampChen', x: -5.9, z: 8.3, label: '陳奶奶家', o: [-4.95, .7, 5.9, 1.6, 1.5, .5] }, { id: 'lampYi', x: .95, z: -12.2, label: '小怡家', o: [2.5, .8, -12.45, .8, 1.4, 1.1] }, { id: 'lampStore', x: -16.2, z: 8.6, label: '林記', o: [-15.7, .5, 7.5, 1.6, 1.5, .8] }, { id: 'lampCenter', x: 20.2, z: 8.6, label: '活動中心', o: [20.85, .7, 6.8, 1.9, 1.7, .5] }, { id: 'lampShelter', x: 20.3, z: -7.9, label: '大樓', o: [20.75, .5, -9.4, 1.7, 1.8, .6] },
       { id: 'scoot', x: 4.2, z: 8.7, label: '擋路的機車', o: [6.2, 0, 8.6, 3.2, 1.2, .8] }, { id: 'pigeon', x: 3.2, z: 5.4, label: '空紙箱', o: [3.2, 0, 4.0, 1.1, 1.0, .9] }, { id: 'gap', x: -11.9, z: 7.4, label: '小路的紙箱', o: [-11.65, 0, 3.6, 2.1, 1.1, 1.3] }, { id: 'wheel', x: -6.2, z: 8.2, label: '輪椅', o: [-5.75, 0, 7.45, .9, 1.1, .9] },
       { id: 'cam1', x: 3.3, z: 5.6, label: '舉著手機的人', o: [3.3, 0, 5.0, .7, 1.8, .7] }, { id: 'cam2', x: -2.95, z: 3.4, label: '舉著手機的人', o: [-2.95, 0, 2.8, .7, 1.8, .7] }, { id: 'cam3', x: 6.1, z: 14.5, label: '舉著手機的人', o: [5.4, 0, 14.3, .7, 1.8, .7] },
     ],
@@ -667,7 +677,7 @@ function deskThings(b, w, d) {
   b.at(1.5, Y, n - 8.7, -.22, () => { b.soft(0, 0, 3.6, .1, .2, .3, .004); b.at(0, .16, 0, 0, () => { b.cyl(0, -1.7, 0, .15, .15, 3.1, 6, C.mustard); b.cyl(0, 1.4, 0, .15, .03, .42, 6, C.cream); b.cyl(0, 1.75, 0, .045, 0, .12, 6, C.ink, { edge: 0 }); b.cyl(0, -1.95, 0, .155, .155, .25, 6, C.steel); b.cyl(0, -2.2, 0, .15, .15, .25, 6, C.coral, { bottom: true }); }, 1, 0, -PI / 2); });
   for (const [x, z, a, c] of [[-2.6, n - 8.7, .4, C.coral], [-1.5, n - 9.5, -.5, C.paper]]) b.at(x, Y, z, a, () => { b.soft(0, 0, .5, .4, .25, .3, .004); b.face([[0, .5, 0], [-.12, .05, .16], [.12, .05, .16]], c, { layer: 'thin' }); for (const s of [-1, 1]) { b.face([[0, .16, .2], [s * .75, .62, -.05], [0, .16, -.22]], c, { layer: 'thin' }); } b.face([[0, .05, .2], [.05, .62, .62], [0, .18, .1]], c, { layer: 'thin' }); b.face([[0, .05, -.15], [.05, .55, -.65], [0, .18, -.1]], c, { layer: 'thin' }); b.face([[-.12, .05, .16], [0, .02, -.3], [.12, .05, .16], [0, .3, 0]], c, { layer: 'thin' }); });
   for (const [x, z, ry, c] of [[-w * .32, d / 2 + 2.6, .3, C.apricot], [w * .3, d / 2 + 3.0, -.4, C.sage], [-w * .12, d / 2 + 4.6, .12, C.lilac]]) { b.soft(x, z, 1.5, 1.3, .25, .28, Y + .003); sheet(x, z, 1.7, 1.5, ry, c); }
-  for (let i = 0; i < 26; i++) { const x = b.r(-w * .7, w * .7), z = b.r() < .5 ? n - b.r(6.2, 11) : d / 2 + b.r(1.2, 4.5), a = b.r(TAU), l = b.r(.1, .24), y = Y + .008; b.face([[x + Math.cos(a) * l, y, z - Math.sin(a) * l], [x + Math.cos(a + 2) * l, y, z - Math.sin(a + 2) * l], [x + Math.cos(a + 4.2) * l, y, z - Math.sin(a + 4.2) * l]], b.pick([C.coral, C.yellow, C.paper, C.sky, C.pink, C.sage]), { layer: 'ground' }); }
+  for (let i = 0; i < 26; i++) { const x = b.r(-w * .7, w * .7), z = b.r() < .5 ? n - b.r(6.2, 11) : d / 2 + b.r(1.2, 4.5), a = b.r(TAU), l = b.r(.1, .24), y = Y + .008 + i * .0008; b.face([[x + Math.cos(a) * l, y, z - Math.sin(a) * l], [x + Math.cos(a + 2) * l, y, z - Math.sin(a + 2) * l], [x + Math.cos(a + 4.2) * l, y, z - Math.sin(a + 4.2) * l]], b.pick([C.coral, C.yellow, C.paper, C.sky, C.pink, C.sage]), { layer: 'ground' }); }
 }
 function room(b, w, d, h, o) {
   const G = { layer: 'ground' };
@@ -704,7 +714,7 @@ function roomWindow(b, x, y, w, h, z0, o = {}) { // 透光的窗（窗外是紙�
 const frameArt = (b, x, y, z, w, h, draw, fc = C.woodL) => { b.box(x, y, z + .02, w + .1, h + .1, .04, fc, { skip: 'n' }); b.sign(x, y + .05, z + .046, w, h, draw, { ppm: 170 }); };
 const kidArt = (k) => (g, w, h) => { plate(g, w, h, ['#fdf5e0', '#e9f1ea', '#fbe9dd', '#eef0f6'][k % 4]); const s = Math.min(w, h); if (k % 4 === 0) { g.fillStyle = '#f2c95a'; g.beginPath(); g.arc(w * .75, h * .28, s * .14, 0, TAU); g.fill(); g.fillStyle = '#dd7d62'; g.beginPath(); g.moveTo(w * .15, h * .55); g.lineTo(w * .38, h * .3); g.lineTo(w * .6, h * .55); g.fill(); g.fillStyle = '#e8b98a'; g.fillRect(w * .2, h * .55, w * .35, h * .3); g.fillStyle = '#7fa668'; g.fillRect(0, h * .85, w, h * .15); } else if (k % 4 === 1) { g.fillStyle = '#6d95b5'; g.beginPath(); g.ellipse(w * .45, h * .5, w * .28, h * .2, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(w * .68, h * .5); g.lineTo(w * .9, h * .3); g.lineTo(w * .9, h * .7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(w * .3, h * .45, s * .05, 0, TAU); g.fill(); } else if (k % 4 === 2) { for (let i = 0; i < 3; i++) { g.fillStyle = ['#dd7d62', '#5f9e9b', '#e3ab4a'][i]; g.beginPath(); g.arc(w * (.24 + i * .26), h * .4, s * .1, 0, TAU); g.fill(); g.fillRect(w * (.17 + i * .26), h * .5, w * .14, h * .3); } } else { g.strokeStyle = '#7fa668'; g.lineWidth = s * .05; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(w * (.25 + i * .25), h * .9); g.lineTo(w * (.25 + i * .25), h * .45); g.stroke(); g.fillStyle = ['#dd7d62', '#f2c95a', '#b7a9c9'][i]; for (let q = 0; q < 5; q++) { g.beginPath(); g.arc(w * (.25 + i * .25) + Math.cos(q * 1.257) * s * .08, h * .38 + Math.sin(q * 1.257) * s * .08, s * .06, 0, TAU); g.fill(); } } } };
 function chair(b, x, z, ry, c = C.woodL, seat = C.coral) { b.soft(x, z, .36, .36, .15, .28); b.at(x, 0, z, ry, () => { for (const i of [-.17, .17]) for (const j of [-.17, .17]) b.box(i, 0, j, .05, .42, .05, c, { edge: 0 }); b.box(0, .42, 0, .44, .05, .44, seat); for (const i of [-.17, .17]) b.box(i, .47, -.19, .05, .42, .05, c, { edge: 0 }); b.box(0, .7, -.19, .42, .17, .05, c); b.block(0, 0, .42, .42); }); }
-function stairsUp(b, x, z, w, n, rise, run, c, o = {}) { for (let i = 0; i < n; i++) { b.box(x + run * (i + .5), 0, z, run, rise * (i + 1), w, c, { top: o.top || C.paper, skip: o.skip ?? 'nw' }); b.face([[x + run * i, rise * i, z - w / 2], [x + run * i, rise * i, z + w / 2], [x + run * i, rise * (i + 1), z + w / 2], [x + run * i, rise * (i + 1), z - w / 2]], c, {}); b.flat(x + run * (i + .1), z, run * .12, w * .96, rise * (i + 1) + .004, o.nose || C.yellow, { edge: 0 }); } }
+function stairsUp(b, x, z, w, n, rise, run, c, o = {}) { for (let i = 0; i < n; i++) { b.box(x + run * (i + .5), 0, z, run, rise * (i + 1), w, c, { top: o.top || C.paper, skip: o.skip ?? 'nw' }); b.face([[x + run * i - .002, rise * i, z - w / 2], [x + run * i - .002, rise * i, z + w / 2], [x + run * i - .002, rise * (i + 1), z + w / 2], [x + run * i - .002, rise * (i + 1), z - w / 2]], c, {}); b.flat(x + run * (i + .1), z, run * .12, w * .96, rise * (i + 1) + .004, o.nose || C.yellow, { edge: 0 }); } }
 function goods(b, x, y, z, w, layer, h = [.16, .34], cols) { let a = x - w / 2; while (a < x + w / 2 - .1) { const ww = b.r(.11, .22), hh = b.r(...h), c = b.pick(cols || [C.coral, C.yellow, C.teal, C.sage, C.white, C.lilac, C.apricot, C.sky, C.brick]); if (b.r() < .3) { b.cyl(a + ww / 2, y, z, ww * .45, ww * .45, hh, 6, c, { layer }); b.cyl(a + ww / 2, y + hh * .3, z, ww * .46, ww * .46, hh * .35, 6, C.paper, { layer, open: true, edge: 0 }); } else { b.box(a + ww / 2, y, z, ww * .9, hh, .2, c, { layer, skip: 'n' }); b.card(a + ww / 2, y + hh * .3, z + .104, ww * .6, hh * .3, C.paper, { layer, edge: 0 }); } a += ww + .015; } }
 
 // ================================================================ 家
@@ -721,18 +731,18 @@ function buildHome(b) {
   b.box(-2.3, 0, zn + .36, .78, 1.85, .68, '#eef0e6'); b.card(-2.3, .06, zn + .705, .72, 1.12, '#f6f6ec'); b.card(-2.3, 1.22, zn + .705, .72, .58, '#f6f6ec'); b.box(-2.0, .8, zn + .74, .04, .3, .05, C.steelD, { edge: 0 }); b.box(-2.0, 1.3, zn + .74, .04, .24, .05, C.steelD, { edge: 0 }); b.sign(-2.42, 1.42, zn + .712, .24, .26, kidArt(0), { ppm: 170 }); b.sign(-2.36, .82, zn + .712, .2, .2, kidArt(1), { ppm: 170 }); b.box(-2.3, 1.85, zn + .4, .5, .28, .4, C.kraft); b.block(-3.3, zn + .35, 3.0, .7);
   // 窗下小櫃、收音機
   b.soft(-.85, zn + .25, 1.5, .4, .2, .32); b.box(-.85, 0, zn + .27, 1.6, .72, .46, C.woodL, { pat: PAT.plank }); for (let i = 0; i < 3; i++) { b.card(-1.37 + i * .52, .1, zn + .505, .46, .5, '#e4bd8b'); b.cyl(-1.37 + i * .52, .33, zn + .51, .03, .03, .04, 5, C.woodD, { edge: 0 }); } b.block(-.85, zn + .27, 1.6, .5);
-  b.at(-.72, .72, zn + .3, .1, () => { b.box(0, 0, 0, .56, .34, .2, '#c8604c'); b.card(-.12, .06, .103, .25, .22, '#7b4238', {}); for (let i = 0; i < 4; i++) b.card(-.12, .09 + i * .045, .106, .22, .014, C.apricot, { edge: 0 }); b.card(.15, .19, .103, .19, .09, C.cream, { glow: .8 }); b.cyl(.15, .1, .1, .045, .045, .001, 6, C.paper); b.at(.15, .11, .1, 0, () => b.cyl(0, 0, 0, .05, .045, .04, 7, C.paper), 1, PI / 2); b.rod([.24, .34, 0], [.52, .84, -.04], .009, C.steelD); b.rod([-.2, .34, 0], [-.2, .42, 0], .015, C.ink); b.rod([.2, .34, 0], [.2, .42, 0], .015, C.ink); b.rod([-.2, .42, 0], [.2, .42, 0], .018, C.ink); });
+  b.tagged('myRadio', () => b.at(-.72, .722, zn + .3, .1, () => radioArt(b)));
   pot(b, -1.42, .72, zn + .28, .75, 1); b.box(-.2, .72, zn + .28, .22, .3, .02, C.woodD); 
   // 電視
   b.soft(1.55, zn + .28, 2, .45, .25, .35); b.box(1.55, 0, zn + .3, 2.1, .46, .48, C.woodD, { pat: PAT.plank }); b.card(1.0, .07, zn + .545, .9, .3, C.wood); b.card(2.1, .07, zn + .545, .9, .3, C.wood); b.block(1.55, zn + .3, 2.1, .5); b.box(1.55, .46, zn + .3, .5, .06, .26, C.ink); b.box(1.55, .54, zn + .3, 1.42, .86, .08, '#3b3844'); b.box(2.45, .46, zn + .3, .16, .24, .16, C.sage); b.ball(2.45, .82, zn + .3, .15, C.leaf, { low: true, layer: 'leaf' }); for (let i = 0; i < 3; i++) b.box(.66, .46 + i * .05, zn + .32, .24, .05, .3, [C.coral, C.teal, C.mustard][i]);
   // 牆上
-  frameArt(b, 3.15, 1.75, zn, .52, .4, (g, W, H) => { plate(g, W, H, '#fbefd8'); [['#3d5475', .2, 1], ['#dd7d62', .4, .95], ['#6d95b5', .62, .82], ['#f2c95a', .8, .62]].forEach(([c, x, k]) => { g.fillStyle = c; g.fillRect(W * (x - .08), H * (1 - .5 * k), W * .16, H); g.fillStyle = '#f0c9a4'; g.beginPath(); g.arc(W * x, H * (1 - .5 * k) - H * .1, H * .115, 0, TAU); g.fill(); g.fillStyle = '#4a4550'; g.beginPath(); g.arc(W * x, H * (1 - .5 * k) - H * .13, H * .115, PI, 0); g.fill(); }); }); frameArt(b, 3.85, 1.5, zn, .3, .36, kidArt(2), C.paper); frameArt(b, 3.86, 2.05, zn, .3, .26, kidArt(3), C.teal);
+  b.tagged('myPhoto', () => frameArt(b, 3.15, 1.75, zn, .52, .4, familyArt)); frameArt(b, 3.85, 1.5, zn, .3, .36, kidArt(2), C.paper); frameArt(b, 3.86, 2.05, zn, .3, .26, kidArt(3), C.teal);
   b.box(.42, 1.62, zn + .02, .4, .6, .03, C.white, { skip: 'n' }); b.sign(.42, 1.64, zn + .042, .37, .56, (g, W, H) => { plate(g, W, H, '#fffaf0'); g.fillStyle = '#dd7d62'; g.fillRect(0, 0, W, H * .22); txt(g, '日曆', W / 2, H * .11, H * .13, '#fff6e2', 800); g.fillStyle = '#4a4550'; for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) g.fillRect(W * (.1 + c * .14), H * (.33 + r * .16), W * .07, H * .05); }, { ppm: 190 });
   b.at(1.55, 2.3, zn + .03, 0, () => { b.face(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return [Math.cos(a) * .25, Math.sin(a) * .25, 0]; }), C.teal); b.face(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * TAU; return [Math.cos(a) * .2, Math.sin(a) * .2, .012]; }), C.white); b.card(0, 0, .02, .02, .15, C.ink, { edge: 0 }); b.box(.05, -.01, .025, .11, .02, .002, C.ink, { edge: 0 }); });
   // 書櫃與書桌（東北角）
   b.soft(4.05, zn + .25, 1.1, .4, .2, .3); b.box(4.1, 0, zn + .22, 1.15, 1.35, .38, C.woodL, {}); for (let r = 0; r < 3; r++) { b.card(4.1, .08 + r * .43, zn + .412, 1.04, .37, C.woodD, { edge: 0 }); let a = 3.62; while (a < 4.5) { const t = b.r(.05, .1); b.box(a + t / 2, .08 + r * .43, zn + .38, t, b.r(.22, .34), .12, b.pick([C.coral, C.teal, C.yellow, C.navy, C.sage, C.paper, C.lilac]), { skip: 'n' }); a += t + .006; } } b.box(4.1, 1.35, zn + .22, .4, .22, .26, C.kraft); b.block(4.1, zn + .22, 1.15, .4);
   // 沙發（東牆）
-  b.soft(4.2, -.75, .9, 2.2, .3, .35); b.at(4.25, 0, -.75, -PI / 2, () => { b.box(0, .06, 0, 2.3, .34, .92, '#6f9f9c'); b.box(0, .4, -.32, 2.3, .5, .28, '#6f9f9c'); for (const s of [-1, 1]) { b.box(s * 1.06, .06, 0, .22, .56, .92, '#5f8f8d'); b.box(s * .47, .4, .1, .9, .14, .62, '#83b0ab'); } b.at(-.72, .58, -.05, .3, () => b.box(0, 0, 0, .4, .36, .12, C.mustard), 1, -.3); b.at(.72, .58, -.05, -.3, () => b.box(0, 0, 0, .4, .36, .12, C.coral), 1, -.3); b.block(0, 0, 2.3, .95); });
+  b.soft(4.2, -.75, .9, 2.2, .3, .35); b.at(4.25, 0, -.75, -PI / 2, () => { b.box(0, .06, 0, 2.3, .34, .92, '#6f9f9c'); b.box(0, .4, -.32, 2.3, .5, .28, '#6f9f9c'); for (const s of [-1, 1]) { b.box(s * 1.06, .06, 0, .22, .56, .93, '#5f8f8d'); b.box(s * .47, .4, .1, .9, .14, .62, '#83b0ab'); } b.at(-.72, .58, -.05, .3, () => b.box(0, 0, 0, .4, .36, .12, C.mustard), 1, -.3); b.at(.72, .58, -.05, -.3, () => b.box(0, 0, 0, .4, .36, .12, C.coral), 1, -.3); b.block(0, 0, 2.3, .95); });
   b.at(1.95, 0, -1.0, 0, () => { b.box(0, .0, 0, 2.7, .012, 1.9, '#c8715a', { layer: 'ground' }); b.box(0, .012, 0, 2.4, .006, 1.6, C.cream, { layer: 'ground' }); b.box(0, .018, 0, 2.1, .006, 1.3, '#d98d72', { layer: 'ground' }); }); // 地毯
   b.soft(2.5, -1.0, .6, .9, .2, .3, .03); b.box(2.5, .34, -1.0, .72, .06, 1.1, C.woodL); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(2.5 + i * .28, 0, -1.0 + j * .46, .06, .34, .06, C.woodD, { edge: 0 }); b.box(2.45, .4, -1.2, .26, .025, .34, C.sky); b.cyl(2.62, .4, -.7, .05, .06, .11, 7, C.paper); b.block(2.5, -1.0, .72, 1.1);
   // 餐桌
@@ -771,9 +781,9 @@ function buildStore(b) {
   const w = 9.4, d = 7.6, zn = -d / 2;
   room(b, w, d, 2.9, { floor: '#e8d6b2', floorPat: PAT.floor, wall: '#f6e7c6', band: '#d8a56c', bandPat: PAT.plank, bh: .95, skirt: C.woodD, door: 0, gap: 2.0, rug: C.brick, rug2: C.mustard });
   // 北牆：冰箱與高架
-  for (let k = 0; k < 2; k++) { const x = -3.75 + k * 1.3; b.soft(x, zn + .35, 1.2, .6, .2, .3); b.box(x, 0, zn + .36, 1.26, 2.15, .7, C.white); b.box(x, 1.95, zn + .73, 1.2, .2, .05, k ? C.teal : C.blue); b.card(x, .22, zn + .715, 1.12, 1.66, '#d7ecec', { glow: .55, edge: 0 }); for (let r = 0; r < 4; r++) { b.box(x, .24 + r * .42, zn + .725, 1.1, .02, .04, C.steelD, { edge: 0 }); goods(b, x, .26 + r * .42, zn + .7, 1.06, r === 3 ? 'paper' : 'goods', [.2, .32], [C.sky, C.teal, C.sage, C.white, C.yellow, C.coral]); } b.box(x, .2, zn + .84, .04, 1.7, .03, C.white, { edge: 0 }); b.box(x + .1, .9, zn + .86, .03, .4, .03, C.steelD, { edge: 0 }); }
+  for (let k = 0; k < 2; k++) { const x = -3.75 + k * 1.3; b.soft(x, zn + .35, 1.2, .6, .2, .3); b.box(x, 0, zn + .36, 1.26, 2.15, .7, C.white); b.box(x, 1.95, zn + .73, 1.2, .194, .05, k ? C.teal : C.blue); b.card(x, .22, zn + .715, 1.12, 1.66, '#d7ecec', { glow: .55, edge: 0 }); for (let r = 0; r < 4; r++) { b.box(x, .24 + r * .42, zn + .725, 1.1, .02, .04, C.steelD, { edge: 0 }); goods(b, x, .26 + r * .42, zn + .7, 1.06, r === 3 ? 'paper' : 'goods', [.2, .32], [C.sky, C.teal, C.sage, C.white, C.yellow, C.coral]); } b.box(x, .2, zn + .84, .04, 1.7, .03, C.white, { edge: 0 }); b.box(x + .1, .9, zn + .86, .03, .4, .03, C.steelD, { edge: 0 }); }
   b.block(-3.1, zn + .4, 2.65, .85);
-  const shelf = (x, W) => { b.soft(x, zn + .25, W, .4, .2, .3); b.box(x, 0, zn + .06, W, 2.05, .06, C.woodL, { pat: PAT.plank }); for (const s of [-1, 1]) b.box(x + s * (W / 2 - .03), 0, zn + .25, .06, 2.05, .44, C.wood); for (let r = 0; r < 4; r++) { b.box(x, .12 + r * .5, zn + .25, W - .1, .05, .44, C.woodL); goods(b, x, .17 + r * .5, zn + .3, W - .2, 'goods'); } b.block(x, zn + .26, W, .5); };
+  const shelf = (x, W) => { b.soft(x, zn + .25, W, .4, .2, .3); b.box(x, 0, zn + .06, W, 2.05, .06, C.woodL, { pat: PAT.plank }); for (const s of [-1, 1]) b.box(x + s * (W / 2 - .028), 0, zn + .25, .06, 2.05, .44, C.wood); for (let r = 0; r < 4; r++) { b.box(x, .12 + r * .5, zn + .25, W - .1, .05, .44, C.woodL); goods(b, x, .17 + r * .5, zn + .3, W - .2, 'goods'); } b.block(x, zn + .26, W, .5); };
   shelf(-.55, 2.1); shelf(1.65, 2.1);
   // 賣剩的幾罐，和那罐不賣的鳳梨
   b.tagged('left', () => { for (const [x, y, c] of [[-1.3, .17, C.teal], [-.2, 1.17, C.sage], [2.3, .67, C.coral], [1.1, .17, C.lilac]]) { b.cyl(x, y, zn + .32, .08, .08, .22, 7, c); b.cyl(x, y + .07, zn + .32, .083, .083, .08, 7, C.paper, { open: true, edge: 0 }); } });
@@ -795,7 +805,7 @@ function buildStore(b) {
   frameArt(b, 3.6, 1.6, zn, .5, .62, (g, W, H) => { plate(g, W, H, '#fffaf0'); g.fillStyle = '#5f9e9b'; g.fillRect(0, 0, W, H * .22); txt(g, '日曆', W / 2, H * .115, H * .13, '#fff', 800); g.fillStyle = '#4a4550'; for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) g.fillRect(W * (.1 + c * .14), H * (.33 + r * .16), W * .07, H * .05); }); b.box(3.5, 0, zn + .3, .9, .8, .5, C.kraft); b.box(3.45, .8, zn + .3, .6, .45, .42, C.woodL); b.block(3.5, zn + .3, .9, .55);
   return {
     size: { w, d }, bounds: [-w / 2, w / 2, zn, d / 2], view: { dist: 11.2, height: 10.4, fov: 40 }, lampAt: [0, 2.7, .3],
-    spots: { keeper: [3.9, -.15, -PI / 2 + .5, 'fix', 0, [2.3, .15]], entry: [0, 2.0, PI], counter: [2.25, .3, PI / 2], shelfA: [-2.4, .15, PI], shelfB: [.6, -2.4, PI] },
+    spots: { keeper: [3.9, -.15, -PI / 2 + .5, 'fix', 0, [2.3, .15]], entry: [0, 2.0, PI], counter: [2.25, .3, PI / 2], shelfA: [-2.4, .15, PI], shelfB: [.6, -2.4, PI], near1: [1.15, -2.55, 0], near2: [.45, -2.6, .1], near3: [1.85, -2.6, -.1], near4: [2.55, -2.45, -.2] },
     door: { x: 0, z: 3.4, label: '回到街上', toSpot: 'storeDoor' }, props: [{ id: 'shelf', x: -.55, z: -2.75, label: '貨架', o: [-.55, 0, zn + .3, 2.1, 2.0, .6] }],
   };
 }
@@ -823,7 +833,7 @@ function buildCenter(b) {
   bench(b, -3.5, 1.9, 1.9, 0, C.woodL);
   for (const [x, z, W, D, c] of [[0, -1.95, 3.2, .07, C.teal], [0, 2.75, 3.2, .07, C.teal], [-1.6, .4, .07, 4.77, C.teal], [1.565, .4, .07, 4.77, C.teal], [0, .4, 3.2, .07, C.paper]]) b.flat(x, z, W, D, .004, c, { layer: 'ground', edge: 0 });
   // 旗幟彩帶、時鐘、擴音器、乒乓球桌收摺
-  for (let i = 0; i < 18; i++) { const x = -4.7 + i * .553, y = 2.92 - Math.sin(i / 17 * PI * 3) ** 2 * .16; b.face([[x - .13, y, zn + .1], [x, y - .26, zn + .1], [x + .13, y, zn + .1]], [C.coral, C.yellow, C.teal, C.sage, C.pink][i % 5], { layer: 'thin' }); }
+  for (let i = 0; i < 18; i++) { const x = -4.7 + i * .553, y = 2.92 - Math.sin(i / 17 * PI * 3) ** 2 * .16; b.face([[x - .13, y, zn + .115], [x, y - .26, zn + .115], [x + .13, y, zn + .115]], [C.coral, C.yellow, C.teal, C.sage, C.pink][i % 5], { layer: 'thin' }); }
   b.box(1.0, 0, zn + .3, 0, 0, 0, C.teal); b.box(-1.7, 0, zn + .28, .9, .6, .4, C.woodL, { pat: PAT.plank }); for (let i = 0; i < 4; i++) b.cyl(-2.0 + i * .2, .6, zn + .28, .05, .07, .2, 6, [C.yellow, C.coral, C.steel, C.yellow][i]); b.block(-1.7, zn + .28, .9, .45); pot(b, 2.2, 0, zn + .35, 1.5, 1); b.round(2.2, zn + .35, .25); pot(b, 4.55, 0, 3.4, 1.7, 1); b.round(4.55, 3.4, .35); pot(b, -4.55, 0, 3.4, 1.6, 0); b.round(-4.55, 3.4, .35);
   b.at(-4.6, 0, .4, 0, () => { b.box(0, 0, 0, .3, 1.35, 1.5, C.teal); b.box(.02, .1, 0, .3, 1.1, 1.4, '#4c8b88'); b.box(0, 1.35, 0, .34, .05, 1.5, C.white); b.block(0, 0, .4, 1.5); });
   // 物資配售站
@@ -835,7 +845,7 @@ function buildCenter(b) {
   b.block(-1.05, -1.1, 1.5, 1.1);
   return {
     size: { w, d }, bounds: [-5, 5, -4, 4], view: { dist: 11.4, height: 10.6, fov: 40 }, lampAt: [0, 2.9, .2],
-    spots: { chief: [-3.0, -1.75, .25, 'fix', 0, [-2.9, .15]], entry: [0, 2.2, PI], desk: [-2.9, .15, PI], board: [0, -2.8, PI], bench: [-3.5, 2.75, 0], q0: [-2.0, .5, 2.6], q1: [-1.1, .7, -PI / 2], q2: [-.2, .7, -PI / 2], q3: [.7, .7, -PI / 2], q4: [.9, 1.6, PI], q5: [0, 1.7, PI / 2], q6: [-.9, 1.7, PI / 2], give: [-1.05, -.15, PI], aide: [-.05, -1.6, -.5, 'fix', 0, [-1.0, -1.0]] },
+    spots: { chief: [-3.0, -1.75, .25, 'fix', 0, [-2.9, .15]], entry: [0, 2.2, PI], desk: [-2.9, .15, PI], board: [0, -2.8, PI], near1: [.55, -3.3, 0], near2: [-.25, -3.3, .1], near3: [1.35, -3.3, -.1], bench: [-3.5, 2.75, 0], q0: [-2.0, .5, 2.6], q1: [-1.1, .7, -PI / 2], q2: [-.2, .7, -PI / 2], q3: [.7, .7, -PI / 2], q4: [.9, 1.6, PI], q5: [0, 1.7, PI / 2], q6: [-.9, 1.7, PI / 2], give: [-1.05, -.15, PI], aide: [-.05, -1.6, -.5, 'fix', 0, [-1.0, -1.0]] },
     door: { x: 0, z: 3.6, label: '回到街上', toSpot: 'centerDoor' }, props: [{ id: 'board', x: 0, z: -3.3, label: '里辦公室公告', o: [0, .9, zn + .1, 4.6, 1.9, .3] }],
   };
 }
@@ -845,12 +855,12 @@ function buildSchool(b) {
   const w = 11, d = 8, zn = -4;
   room(b, w, d, 3.3, { floor: '#dccfb6', floorPat: PAT.terrazzo, wall: '#fbf0d8', band: '#82b0ac', bandPat: PAT.tile, bh: 1.15, skirt: C.tealD, open: [[2.3, 4.9, 0.02, 2.6]], door: 0, gap: 2.2, jamb: C.coral, rug: C.brick, rug2: C.coral });
   // 通往校園的拱門
-  b.at(3.6, 0, zn, 0, () => { b.card(0, -.1, -1.8, 5, 2.4, '#bcdde2', { layer: 'sky', edge: 0 }); b.flat(0, -1, 3.2, 2, .0, '#e2b48a', { layer: 'ground' }); b.card(-.3, 0, -1.5, 3.8, .5, C.leaf, { layer: 'sky', edge: 0 }); b.ball(.75, 1.4, -1.3, .62, C.leaf, { layer: 'leaf' }); b.cyl(.75, 0, -1.3, .1, .08, 1.0, 5, C.woodD); b.ball(-.8, .3, -1.2, .36, C.leafL, { layer: 'leaf' }); for (const s of [-1, 1]) b.box(s * 1.3, 0, -.06, .16, 2.7, .3, C.coral, { skip: 'n' }); b.box(0, 2.58, -.06, 2.76, .14, .3, C.coral, { skip: 'n' }); b.box(0, 0, .15, 2.3, .012, .4, C.brick); b.beam([[-.8, .012, 3.0], [1.9, .012, 3.0], [1.2, .012, .1], [-1.2, .012, .1]], [.12, .12, .7, .7]); });
+  b.at(3.6, 0, zn, 0, () => { b.card(0, -.1, -1.8, 5, 2.4, '#bcdde2', { layer: 'sky', edge: 0 }); b.flat(0, -1, 3.2, 2, .0, '#e2b48a', { layer: 'ground' }); b.card(-.3, 0, -1.5, 3.8, .5, C.leaf, { layer: 'sky', edge: 0 }); b.ball(.75, 1.4, -1.3, .62, C.leaf, { layer: 'leaf' }); b.cyl(.75, 0, -1.3, .1, .08, 1.0, 5, C.woodD); b.ball(-.8, .3, -1.2, .36, C.leafL, { layer: 'leaf' }); for (const s of [-1, 1]) b.box(s * 1.3, 0, -.06, .16, 2.7, .3, C.coral, { skip: 'n' }); b.box(0, 2.58, -.06, 2.76, .14, .3, C.coral, { skip: 'n' }); b.box(0, 0, .15, 2.3, .012, .4, C.brick); b.beam([[-.8, .02, 3.0], [1.9, .02, 3.0], [1.2, .02, .1], [-1.2, .02, .1]], [.12, .12, .7, .7]); });
   b.block(3.6, zn + .05, 2.8, .3);
   // 布告欄
   b.box(-.35, 1.05, zn + .05, 4.0, 1.6, .1, C.woodL, { skip: 'n' }); b.sign(-.35, 1.11, zn + .105, 3.86, 1.48, (g, W, H) => { plate(g, W, H, '#6f9f86'); g.fillStyle = '#dd7d62'; g.fillRect(0, 0, W, H * .17); txt(g, '我們的作品', W / 2, H * .088, H * .115, '#fff6e2', 900); for (let i = 0; i < 8; i++) { const x = W * (.03 + (i % 4) * .18), y = H * (.24 + Math.floor(i / 4) * .38), ww = W * .16, hh = H * .32; g.save(); g.translate(x + ww / 2, y + hh / 2); g.rotate(((i * 7) % 5 - 2) * .02); g.translate(-ww / 2, -hh / 2); g.fillStyle = 'rgba(40,50,40,.3)'; g.fillRect(3, 4, ww, hh); g.beginPath(); g.rect(0, 0, ww, hh); g.clip(); kidArt(i)(g, ww, hh); g.restore(); } g.fillStyle = '#fffaf0'; g.fillRect(W * .76, H * .24, W * .21, H * .7); txt(g, '放學接送', W * .865, H * .33, H * .085, '#4a4550', 800); g.fillStyle = 'rgba(74,69,80,.42)'; for (let k = 0; k < 7; k++) g.fillRect(W * .78, H * (.44 + k * .068), W * (.17 - (k % 3) * .02), 3); }, { ppm: 150 });
   // 樓梯（西北角往上）
-  b.at(-2.55, 0, -2.9, PI, () => { stairsUp(b, .2, .42, 1.35, 11, .2, .25, '#d9c6a4', { top: '#efe2c8', nose: C.teal, skip: 'w' }); b.rod([.2, .95, -.27], [2.95, 3.1, -.27], .035, C.coral); for (let i = 0; i < 6; i++) b.rod([.35 + i * .5, .2 + i * .4, -.27], [.35 + i * .5, 1.05 + i * .395, -.27], .02, C.paper); }); b.block(-4.15, -3.3, 2.8, 1.5); b.soft(-4.1, -3.3, 2.7, 1.4, .25, .35);
+  b.at(-2.545, 0, -2.9, PI, () => { stairsUp(b, .2, .42, 1.35, 11, .2, .25, '#d9c6a4', { top: '#efe2c8', nose: C.teal, skip: 'w' }); b.rod([.2, .95, -.27], [2.95, 3.1, -.27], .035, C.coral); for (let i = 0; i < 6; i++) b.rod([.35 + i * .5, .2 + i * .4, -.27], [.35 + i * .5, 1.05 + i * .395, -.27], .02, C.paper); }); b.block(-4.15, -3.3, 2.8, 1.5); b.soft(-4.1, -3.3, 2.7, 1.4, .25, .35);
   b.sign(-4.4, 2.35, zn + .012, 1.2, .4, (g, W, H) => { plate(g, W, H, '#3f7a7c', '#f7efdf', 2); txt(g, '往二樓教室', W / 2, H / 2, H * .46, '#fff6e2', 700); }, { ppm: 150 });
   // 柱子
   for (const x of [-3.35, 3.35]) { b.soft(x, -.6, .5, .5, .3, .35); b.box(x, 0, -.6, .46, 1.15, .46, '#82b0ac', { pat: PAT.tile }); b.box(x, 1.15, -.6, .44, .22, .44, '#fbf0d8', { top: C.white }); b.box(x, 1.12, -.6, .5, .06, .5, C.paper); b.block(x, -.6, .46, .46); }
@@ -881,7 +891,7 @@ function buildShelter(b) {
   // 停車格線
   for (let i = 0; i < 5; i++) b.flat(-5 + i * 2.5, 2.7, .09, 2.6, .004, C.paper, { layer: 'ground', edge: 0 }); b.flat(0, 1.4, 10.09, .09, .004, C.paper, { layer: 'ground', edge: 0 });
   // 樓梯（東北角往上，有光）
-  b.at(2.6, 0, zn + .72, 0, () => { stairsUp(b, 0, 0, 1.4, 12, .21, .28, '#bdb5a6', { top: '#d9d2c3' }); b.box(3.0, 0, -.66, 1.0, 3.0, .1, C.paper, { skip: 'n' }); b.rod([.05, .95, .66], [3.25, 3.35, .66], .04, C.yellow); for (let i = 0; i < 6; i++) b.rod([.3 + i * .56, .25 + i * .42, .66], [.3 + i * .56, 1.12 + i * .42, .66], .022, C.tealD); }); b.block(4.35, zn + .72, 3.45, 1.44); b.soft(4.3, zn + .75, 3.3, 1.4, .3, .4); b.beam([[3.2, .012, -1.4], [5.6, .012, -1.4], [5.9, .012, -2.8], [2.8, .012, -2.8]], [0, 0, .3, .3]);
+  b.at(2.6, 0, zn + .72, 0, () => { stairsUp(b, 0, 0, 1.4, 12, .21, .28, '#bdb5a6', { top: '#d9d2c3' }); b.box(3.0, 0, -.66, 1.0, 2.995, .1, C.paper, { skip: 'n' }); b.rod([.05, .95, .66], [3.25, 3.35, .66], .04, C.yellow); for (let i = 0; i < 6; i++) b.rod([.3 + i * .56, .25 + i * .42, .66], [.3 + i * .56, 1.12 + i * .42, .66], .022, C.tealD); }); b.block(4.35, zn + .72, 3.45, 1.44); b.soft(4.3, zn + .75, 3.3, 1.4, .3, .4); b.beam([[3.2, .012, -1.4], [5.6, .012, -1.4], [5.9, .012, -2.8], [2.8, .012, -2.8]], [0, 0, .3, .3]);
   b.box(3.1, 1.66, zn + .02, 1.5, .5, .05, C.tealD, { skip: 'n' }); b.sign(3.1, 1.69, zn + .05, 1.44, .44, (g, W, H) => { plate(g, W, H, '#3f7a5c', '#f7efdf', 2); g.fillStyle = '#fff6e2'; const s = H * .28; g.beginPath(); for (let i = 0; i < 4; i++) { g.rect(W * .1 + i * s * .55, H * .72 - i * s * .5, s * .6, s * .5 * (i + 1) * .7 + 2); } g.fill(); txt(g, '安全出口', W * .64, H / 2, H * .5, '#fff6e2', 800); }, { glow: true, ppm: 150 });
   // 標示
   b.box(-1.2, 1.55, zn + .03, 2.7, .72, .06, C.navy, { skip: 'n' }); b.sign(-1.2, 1.58, zn + .065, 2.6, .66, shelterSign, { glow: true, ppm: 150 });
@@ -956,8 +966,8 @@ function canvasTruck(b) {
     for (const w of [-1.75, -.95, 1.45]) for (const s of [-.78, .78]) b.at(s, .36, w, 0, () => b.cyl(0, -.1, 0, .36, .36, .2, 10, C.ink, { top: '#5f5c62', bottom: true, edge: 0 }), 1, 0, PI / 2);
     b.box(0, .5, -.5, 1.5, .16, 3.8, '#57544f'); b.prism([[.95, .55], [2.35, .55], [2.35, 1.12], [2.02, 2.02], [.95, 2.02]], 0, 1.72, '#8c9678');
     b.face([[-.72, 1.2, 2.335], [.72, 1.2, 2.335], [.7, 1.88, 2.09], [-.7, 1.88, 2.09]], C.glass); for (const s of [-1, 1]) { const X = s * .865, q = [[X, 1.2, 2.16], [X, 1.2, 1.2], [X, 1.84, 1.2], [X, 1.84, 1.95]]; b.face(s > 0 ? q : q.reverse(), C.glass); b.box(s * .6, .78, 2.36, .24, .2, .05, C.cream); }
-    b.box(0, .58, 2.38, 1.7, .14, .08, '#6e7560'); b.box(0, .66, -.85, 1.76, .5, 3.1, '#8c9678', { pat: PAT.plank });
-    b.at(0, 0, -.85, PI / 2, () => { const P = [[-.86, 1.1], [.86, 1.1], [.86, 1.95], [.6, 2.36], [-.6, 2.36], [-.86, 1.95]]; b.prism(P, 0, 3.05, '#b8a97c', { side: '#a5976c' }); for (const k of [-1.5, -.75, 0, .75, 1.5]) b.prism(P.map(([a, y]) => [a * 1.012, y + (y > 2 ? .012 : 0)]), k, .05, '#cbbd92'); });
+    b.box(0, .58, 2.38, 1.7, .14, .08, '#6e7560'); b.box(0, .66, -.85, 1.75, .5, 3.1, '#8c9678', { pat: PAT.plank });
+    b.at(0, 0, -.85, PI / 2, () => { const P = [[-.86, 1.1], [.86, 1.1], [.86, 1.95], [.6, 2.36], [-.6, 2.36], [-.86, 1.95]]; b.prism(P, 0, 3.04, '#b8a97c', { side: '#a5976c' }); for (const k of [-1.5, -.75, 0, .75, 1.5]) b.prism(P.map(([a, y]) => [a * 1.012, y + (y > 2 ? .012 : 0)]), k, .05, '#cbbd92'); });
   });
 }
 // 社區公車：車頭朝 +x，車門在南側（靠站牌那一側）
@@ -971,11 +981,19 @@ function townBus(b) {
     b.card(0, .78, .01, L * .98, .1, C.yellow, { edge: 0 }); b.sign(-.0, .87, .016, 1.2, .26, (g, w, h) => { plate(g, w, h, '#5f9e9b'); txt(g, '社區公車', w / 2, h / 2, h * .82, '#fff6e2', 800); }, { ppm: 150 });
   });
   b.at(L / 2, 0, 0, PI / 2, () => { b.card(0, 1.2, .012, W * .86, .92, C.glass, { layer: 'busGlass' }); b.card(0, 2.18, .012, 1.3, .16, '#fff0c0', { layer: 'lume', edge: 0 }); for (const s of [-1, 1]) { b.box(s * .68, .56, .02, .3, .2, .05, '#fff2c4', { layer: 'lume' }); } b.box(0, .36, .04, W * .98, .14, .1, C.paper); });
-  for (const s of [-1, 1]) b.at(L / 2 + .02, .07, s * .55, 0, () => { const L2 = b.layer('halo'), k = L2.count; for (const [x, z, a] of [[0, -.16, .5], [0, .16, .5], [4.6, 1.3, 0], [4.6, -1.3, 0]]) { L2.p.push(...b.pt([x, 0, z])); L2.c.push(1, .82, .5, a); L2.count++; } L2.i.push(k, k + 1, k + 2, k, k + 2, k + 3); });
+  for (const s of [-1, 1]) b.at(L / 2 + .02, .078, s * .55, 0, () => { const L2 = b.layer('halo'), k = L2.count; for (const [x, z, a] of [[0, -.16, .5], [0, .16, .5], [4.6, 1.3, 0], [4.6, -1.3, 0]]) { L2.p.push(...b.pt([x, 0, z])); L2.c.push(1, .82, .5, a); L2.count++; } L2.i.push(k, k + 1, k + 2, k, k + 2, k + 3); });
   halo(b, -1.15, .06, W / 2 + .5, 1.3, .34);
 }
 
 // 小鎮後五天的變化：全部標上名字，平常看不到；用自己的亂數，不會動到前兩天的街景
+const DRAPE = { chen: [-4.95, .95, 5.80, 1.4, 1.1, C.apricot], yi: [2.66, 1.12, -12.088, .28, .78, C.sky], store: [-15.05, .62, 6.99, 2.0, 1.75, C.sage], center: [20.85, .95, 6.70, 1.8, 1.35, C.cream], shelter: [20.75, .75, -9.40, 1.5, 1.5, C.pink] };
+// 拉好的窗簾：一褶一褶，兩片中間和下緣透一點點光
+function drape(b, x, y, z, w, h, c) {
+  const n = Math.max(2, Math.round(w / .16)), s = w / n;
+  for (let i = 0; i < n; i++) b.box(x - w / 2 + s * (i + .5), y, z + (i % 2) * .014, s * 1.02, h, .02, c, { edge: 0, skip: 'n' });
+  b.box(x, y + h - .03, z + .02, w + .1, .06, .05, C.woodL, { skip: 'n' });
+  b.card(x, y + .02, z + .042, .018, h - .08, '#e8b766', { layer: 'lume', edge: 0 }); b.card(x, y - .004, z + .042, w * .94, .016, '#e8b766', { layer: 'lume', edge: 0 });
+}
 const LAMPS5 = { chen: [-4.95, .9, 5.86], yi: [2.36, .98, -12.42], store: [-15.95, .86, 7.5], center: [20.85, .9, 6.76], shelter: [20.75, .64, -9.36] };
 const BUS_AT = [7.7, 11.95];
 function townLater(b) {
@@ -986,8 +1004,8 @@ function townLater(b) {
   for (const x of [-2.35, 2.35]) { ramp(x, 7.7, .42, 1.9); ramp(x, -.4, .42, 1.9); }
   // 小怡家對著巷子的凸窗（沒點燈時也在）
   b.box(2.6, .98, -12.5, .5, .06, .92, C.woodL, { bottom: true }); b.box(2.66, 1.04, -12.5, .38, .95, .8, C.white); b.wseed = b.r(.15, .9); b.face([[2.465, 1.12, -12.86], [2.465, 1.12, -12.14], [2.465, 1.9, -12.14], [2.465, 1.9, -12.86]], C.glass, { glow: .7, edge: 0 }); b.card(2.66, 1.12, -12.094, .28, .78, C.glass, { glow: .7, edge: 0 }); b.wseed = 0; b.box(2.62, 1.99, -12.5, .52, .08, .98, C.coral);
-  // 窗邊的水瓶燈
-  for (const [k, [x, y, z]] of Object.entries(LAMPS5)) b.tagged('lit_' + k, () => { bottleLamp(b, x, y, z, 1.25); halo(b, x, y + .3, z + .12, 1.5, .5, true); halo(b, x + (k === 'yi' ? -1.1 : 0), .035, z + (k === 'yi' ? .5 : 1.5), 2.7, .24); });
+  // 收到燈的那幾家：燈在屋裡，窗簾拉好，只剩邊上一絲暖光
+  for (const [k, [x, y, z]] of Object.entries(LAMPS5)) b.tagged('lit_' + k, () => { const [X, Y, Z, w, h, c] = DRAPE[k]; drape(b, X, Y, Z, w, h, c); if (k === 'yi') b.at(2.462, 1.12, -12.5, -PI / 2, () => drape(b, 0, 0, 0, .7, .78, c)); });
   // 擋住人行道的兩台機車，和挪開以後
   b.tagged('scoot', () => { b.at(5.45, 0, 8.58, 0, () => { scooter(b, 0, 0, PI / 2 + .06, C.coral); scooter(b, 1.5, .02, PI / 2 - .08, C.teal); }, .95); b.block(6.2, 8.6, 3.0, .62); });
   b.tagged('scootAside', () => { scooter(b, 10.55, 7.0, .12, C.coral); scooter(b, 11.35, 6.95, -.06, C.teal); b.block(10.95, 7.0, 1.4, 1.5); });
@@ -1022,6 +1040,9 @@ function homeLater(b) {
   b.tagged('put_shoes', () => { for (const s of [-1, 1]) { b.soft(s * .1, 0, .1, .26, .08, .34); b.at(s * .1, 0, s * .025, s * .08, () => { b.prism([[-.15, 0], [.18, 0], [.18, .035], [-.15, .035]], 0, .13, C.paper); b.prism([[-.15, .035], [.18, .035], [.17, .075], [.05, .11], [-.02, .17], [-.15, .17]], 0, .12, '#e2694e'); b.flat(0, -.075, .08, .11, .172, C.ink, { edge: 0 }); for (const k of [.02, .06]) b.box(0, .1 + (.06 - k) * .5, k, .09, .012, .015, C.white, { edge: 0 }); }); } });
   b.tagged('put_bag', () => { b.soft(0, 0, .4, .26, .14, .38); b.prism([[-.14, 0], [.14, 0], [.15, .34], [.04, .47], [-.14, .47]], 0, .4, C.coral); b.box(0, .05, .16, .29, .19, .07, '#c7634b'); b.box(0, .19, .2, .18, .025, .01, C.yellow, { edge: 0 }); b.card(0, .3, .13, .2, .05, C.paper, { edge: 0 }); b.rod([-.07, .47, -.04], [-.05, .56, -.04], .018, C.ink); b.rod([.07, .47, -.04], [.05, .56, -.04], .018, C.ink); b.rod([-.05, .56, -.04], [.05, .56, -.04], .018, C.ink); });
   b.tagged('put_dino', () => dinoToy(b));
+  // 晚上拉上的窗簾、餐桌上的水瓶燈：光留在屋裡
+  b.tagged('drawn', () => { for (let i = 0; i < 18; i++) b.box(-1.97 + i * .132, .72, -3.9 + .25 + (i % 2) * .03, .14, 1.77, .03, '#e8a98c', { edge: 0, jit: .05 }); });
+  b.tagged('lampDine', () => { bottleLamp(b, -1.31, .74, .5, .8); halo(b, -1.31, 1.0, .62, .8, .3, true); halo(b, -1.45, .75, .55, 1.1, .16); });
   // 三支水瓶燈都亮起來的矮桌
   b.tagged('lamps3', () => { for (const [x, z] of [[2.3, -1.12], [2.66, -.98], [2.44, -.72]]) { bottleLamp(b, x, .4, z, .95); } halo(b, 2.46, .7, -.7, 1.2, .3, true); halo(b, 2.4, .03, -.7, 2.6, .2); });
 }
@@ -1038,11 +1059,11 @@ function buildStair(b) {
   room(b, w, d, 2.9, { floor: '#d3c7b2', floorPat: PAT.terrazzo, wall: '#f1e6cc', band: '#a9c0a8', bh: 1.1, skirt: '#8aa58c', hole, holeC: '#8b8790' });
   // 往下的樓梯：真的往地板底下走
   // 磁磚拼的地板邊框
-  for (const [x, z, W, D] of [[-.45, 2.35, 4.6, .16], [-.45, -1.5, 4.6, .16], [-2.67, .43, .16, 3.7], [1.77, .43, .16, 3.7]]) b.flat(x, z, W, D, .004, '#a9705a', { layer: 'ground', edge: 0 }); for (let i = 0; i < 4; i++) b.at(-.45, .004 + i * .001, .43, PI / 4, () => b.flat(0, 0, [1.9, 1.7, 1.0, .5][i], [1.9, 1.7, 1.0, .5][i], 0, ['#a9705a', '#dccfb9', '#8fae9e', '#e6d9c0'][i], { layer: 'ground', edge: 0 }));
+  for (const [x, z, W, D] of [[-.45, 2.35, 4.6, .16], [-.45, -1.5, 4.6, .16], [-2.67, .43, .16, 3.7], [1.77, .43, .16, 3.7]]) b.flat(x, z, W, D, .004, '#a9705a', { layer: 'ground', edge: 0 }); for (let i = 0; i < 4; i++) b.at(-.45, .001 + i * .001, .43, PI / 4, () => b.flat(0, 0, [1.9, 1.7, 1.0, .5][i], [1.9, 1.7, 1.0, .5][i], 0, ['#a9705a', '#dccfb9', '#8fae9e', '#e6d9c0'][i], { layer: 'ground', edge: 0 }));
   const n = 11, rise = .2, run = (hole[3] - hole[2]) / n, xc = (hole[0] + hole[1]) / 2, ww = hole[1] - hole[0];
   b.tagged('fdown', () => {
     for (let i = 0; i < n; i++) { const k = 1 - i / n * .62, y = -rise * (i + 1), z = hole[3] - run * (i + .5), c = '#' + new b.T.Color('#ddd2bd').multiplyScalar(k * k).getHexString(); b.box(xc, y - .3, z, ww, .3, run, c, { skip: 'new' }); b.flat(xc, z + run * .36, ww * .96, run * .16, y + .004, '#' + new b.T.Color(C.yellow).multiplyScalar(k * k).getHexString(), { edge: 0 }); }
-    b.face([[hole[0], 0, hole[3]], [hole[0], 0, hole[2]], [hole[0], -2.6, hole[2]], [hole[0], -2.6, hole[3]]].reverse(), '#77727c', { edge: 0 }); b.face([[hole[1], 0, hole[2]], [hole[1], 0, hole[3]], [hole[1], -2.6, hole[3]], [hole[1], -2.6, hole[2]]].reverse(), '#8b8692', { edge: 0 }); b.card(xc, -2.6, hole[2] + .01, ww, 2.6, '#4c4956', { edge: 0 });
+    b.face([[hole[0] + .004, 0, hole[3]], [hole[0] + .004, 0, hole[2]], [hole[0] + .004, -2.6, hole[2]], [hole[0] + .004, -2.6, hole[3]]].reverse(), '#77727c', { edge: 0 }); b.face([[hole[1] - .004, 0, hole[2]], [hole[1] - .004, 0, hole[3]], [hole[1] - .004, -2.6, hole[3]], [hole[1] - .004, -2.6, hole[2]]].reverse(), '#8b8692', { edge: 0 }); b.card(xc, -2.6, hole[2] + .01, ww, 2.6, '#4c4956', { edge: 0 });
     // 欄杆：西側與北側
     const R = (p, q, r = .032, c = '#c4594a') => b.rod(p, q, r, c, { n: 6 }), X = hole[0] - .06; R([X, .95, hole[3]], [X, .95, hole[2]]); R([X, .95, hole[2]], [hole[1], .95, hole[2]]); for (let i = 0; i <= 8; i++) { const z = hole[3] + (hole[2] - hole[3]) * i / 8; R([X, 0, z], [X, .95, z], i % 8 ? .014 : .035, C.tealD); } for (let i = 1; i <= 3; i++) R([X + i * .36, 0, hole[2]], [X + i * .36, .95, hole[2]], .014, C.tealD); b.ball(X, 1.02, hole[3], .07, '#c4594a', { low: true, wob: 0 });
     b.box(3.47, 1.2, .2, .05, .34, .9, C.leafD);
@@ -1092,21 +1113,28 @@ function buildGym(b) {
   for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.box(s * (3.72 - i * .24), .52, zn + .24 + (i % 2) * .07, .25, 2.5, .05, i % 2 ? '#c8604c' : '#b8513f', { edge: .25 }); b.sign(0, 2.98, zn + .362, 2.6, .46, (g, W, H) => { plate(g, W, H, '#a9483a'); txt(g, '國小體育館', W / 2, H / 2, H * .72, '#ffe9b8', 900); }, { ppm: 150 });
   b.box(-1.5, .52, -4.5, .9, .5, .5, C.woodL); b.box(1.7, .52, -4.6, .24, .95, .3, C.ink); b.box(-2.35, .52, -4.6, .24, .95, .3, C.ink); for (const x of [1.7, -2.35]) for (const y of [.62, 1.0]) b.at(x, y + .16, -4.445, 0, () => b.cyl(0, 0, 0, .09, .09, .01, 8, C.steelD), 1, PI / 2);
   // 舞台上的小燈（熄燈後留著）
-  b.cyl(-1.5, 1.02, -4.5, .1, .08, .05, 8, C.tealD); b.cyl(-1.5, 1.07, -4.5, .03, .03, .26, 5, C.tealD); b.cyl(-1.5, 1.31, -4.5, .21, .11, .22, 8, '#ffe2a2', { glow: 1, edge: 0 }); b.tagged('dim', () => { halo(b, -1.5, 1.4, -4.2, 1.9, .6, true); halo(b, -1.3, .02, -3.0, 3.4, .4); halo(b, 0, .025, 4.5, 1.5, .5, false, [.95, .8, .5]); b.beam([[-.95, .012, 4.95], [.95, .012, 4.95], [.55, .012, 3.0], [-.55, .012, 3.0]], [.34, .34, 0, 0]); });   // 門縫也有一道光
-  // 籃框、時鐘、彩旗、插座
+  b.cyl(-1.5, 1.02, -4.5, .1, .08, .05, 8, C.tealD); b.cyl(-1.5, 1.07, -4.5, .03, .03, .26, 5, C.tealD); b.cyl(-1.5, 1.31, -4.5, .21, .11, .22, 8, '#ffe2a2', { glow: 1, edge: 0 }); b.tagged('dim', () => { halo(b, -1.5, 1.4, -4.2, 1.9, .6, true); halo(b, -1.3, .02, -3.0, 3.4, .4); halo(b, 0, .05, 4.5, 1.5, .5, false, [.95, .8, .5]); b.beam([[-.95, .044, 4.95], [.95, .044, 4.95], [.55, .044, 3.0], [-.55, .044, 3.0]], [.34, .34, 0, 0]); });   // 門縫也有一道光
+  // 籃框、時鐘、彩旗
   for (const s of [-1, 1]) b.at(s * 6.35, 2.25, .5, -s * PI / 2, () => { b.box(0, 0, 0, 1.3, .9, .06, C.white, { bottom: true }); b.box(0, .16, .035, .5, .04, .01, C.coral, { edge: 0 }); b.box(0, .5, .035, .5, .04, .01, C.coral, { edge: 0 }); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, e = (i + 1) / 10 * TAU, z = .28; b.rod([Math.cos(a) * .22, .14, z + Math.sin(a) * .22], [Math.cos(e) * .22, .14, z + Math.sin(e) * .22], .018, C.coral, { n: 4 }); b.rod([Math.cos(a) * .21, .13, z + Math.sin(a) * .21], [Math.cos(a + .3) * .13, -.24, z + Math.sin(a + .3) * .13], .008, C.white, { n: 3 }); } });
   b.at(2.9, 3.15, zn + .03, 0, () => { b.face(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU; return [Math.cos(a) * .3, Math.sin(a) * .3, 0]; }), C.tealD); b.face(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU; return [Math.cos(a) * .25, Math.sin(a) * .25, .012]; }), C.white); b.card(0, 0, .02, .025, .18, C.ink, { edge: 0 }); b.box(.06, -.012, .025, .13, .024, .002, C.ink, { edge: 0 }); });
   for (let i = 0; i < 22; i++) { const x = -6.2 + i * .59, y = 3.95 - Math.sin(i / 21 * PI * 4) ** 2 * .2; b.face([[x - .15, y, zn + .1], [x, y - .3, zn + .1], [x + .15, y, zn + .1]], [C.coral, C.yellow, C.teal, C.sage, C.pink][i % 5], { layer: 'thin' }); }
-  for (const x of [-3.98, 4.0]) { b.box(x + .0, .32, zn + .03, .26, .2, .04, C.white, { skip: 'n' }); }
+  // 充電區：靠近大門和登記桌的一張桌子。睡鋪旁邊不放插座，半夜才不會有人在床邊走來走去
+  b.side(3107, () => b.at(-2.95, 0, 4.42, 0, () => {
+    b.soft(0, 0, 1.5, .6, .28, .34); b.box(0, .6, 0, 1.5, .06, .56, C.woodL, { pat: PAT.plank }); for (const x of [-.68, .68]) for (const z of [-.2, .2]) b.box(x, 0, z, .06, .6, .06, C.wood, { edge: 0 });
+    b.box(0, .06, .27, 1.3, .52, .04, C.yellow); b.sign(0, .08, .295, 1.24, .47, (g, W, H) => { plate(g, W, H, '#ffe08a', '#8a5d3e', 4); txt(g, '充電區', W * .6, H / 2, H * .62, '#57432a', 900); g.fillStyle = '#d9603f'; g.beginPath(); for (const [u, v] of [[.17, .12], [.07, .56], [.13, .56], [.1, .9], [.22, .42], [.16, .42], [.21, .12]]) g.lineTo(W * u, H * v); g.fill(); }, { ppm: 200 });
+    b.box(0, .66, -.13, 1.2, .07, .2, C.white); b.at(0, .732, -.13, 0, () => b.sign(0, 0, -.09, 1.1, .18, (g, W, H) => { plate(g, W, H, '#f7f2e4'); for (let i = 0; i < 5; i++) { const u = W * (i + .5) / 5; g.fillStyle = '#d8d2c2'; g.fillRect(u - H * .42, H * .08, H * .84, H * .84); g.fillStyle = '#3a3640'; g.fillRect(u - H * .2, H * .22, H * .11, H * .34); g.fillRect(u + H * .09, H * .22, H * .11, H * .34); g.beginPath(); g.arc(u, H * .72, H * .09, 0, TAU); g.fill(); } }, { ground: true, ppm: 300 }));
+    [[-.48, -.2, C.navy], [-.12, .15, C.coral], [.3, -.1, C.teal]].forEach(([x, r, c]) => { b.at(x, .66, .13, r, () => { b.box(0, 0, 0, .15, .025, .24, c); b.flat(0, 0, .12, .2, .028, '#bfe3d2', { edge: 0, glow: .5 }); }); b.rod([x, .68, .02], [x + .04, .74, -.1], .012, C.white, { n: 4 }); });
+    b.rod([-.6, .69, -.13], [-.8, .02, -.1], .018, C.coral, { n: 5 }); b.rod([-.8, .02, -.1], [-1.0, .02, .5], .018, C.coral, { n: 5 });
+  })); b.block(-2.95, 4.42, 1.5, .56);
   // 廁所（東牆）與標示
-  b.at(6.5, 0, -3.35, -PI / 2, () => { b.box(0, 0, .03, 1.25, 2.3, .06, C.white, { skip: 'n' }); b.card(0, 0, .065, 1.02, 2.12, C.tealD); b.card(0, 1.3, .07, .6, .55, C.glass, { glow: .5 }); }); b.box(5.75, 2.2, zn + .04, 1.1, .46, .05, C.tealD, { skip: 'n' }); b.sign(5.75, 2.22, zn + .07, 1.04, .4, (g, W, H) => { plate(g, W, H, '#3f7a7c', '#f7efdf', 3); txt(g, '廁所', W / 2, H / 2, H * .7, '#fff6e2', 800); }, { ppm: 170 });
+  b.at(6.5, 0, -3.35, -PI / 2, () => { b.box(0, 0, .034, 1.25, 2.3, .06, C.white, { skip: 'n' }); b.card(0, 0, .07, 1.02, 2.12, C.tealD); b.card(0, 1.3, .075, .6, .55, C.glass, { glow: .5 }); }); b.box(5.75, 2.2, zn + .04, 1.1, .46, .05, C.tealD, { skip: 'n' }); b.sign(5.75, 2.22, zn + .07, 1.04, .4, (g, W, H) => { plate(g, W, H, '#3f7a7c', '#f7efdf', 3); txt(g, '廁所', W / 2, H / 2, H * .7, '#fff6e2', 800); }, { ppm: 170 });
   b.box(6.0, 0, -4.55, .7, .8, .5, C.paper); b.box(6.0, .8, -4.55, .74, .06, .54, C.sky); b.block(6.0, -4.6, .9, .7);
   // 登記桌
   b.soft(-4.4, 1.45, 2.1, .85, .3, .35); b.box(-4.4, .68, 1.45, 2.1, .06, .85, C.paper); for (const s of [-1, 1]) b.box(-4.4 + s * .9, 0, 1.45, .06, .68, .65, C.steelD); b.card(-4.4, .1, 1.88, 2.06, .58, C.leafD); b.sign(-4.4, .14, 1.886, 1.95, .5, (g, W, H) => { plate(g, W, H, '#fbf4e2', '#5f8a5c', 4); txt(g, '救濟站登記', W / 2, H / 2, H * .66, '#3f6a45', 900); }, { ppm: 150 }); b.box(-4.75, .74, 1.5, .4, .03, .3, C.white); b.box(-4.2, .74, 1.42, .34, .08, .26, C.sky); b.cyl(-3.75, .74, 1.3, .06, .05, .13, 7, C.coral); for (let i = 0; i < 3; i++) b.rod([-3.75, .8, 1.3], [-3.79 + i * .04, 1.0, 1.28], .01, [C.navy, C.teal, C.mustard][i]); b.block(-4.4, 1.45, 2.1, .85);
   const crateBox = (x, y, z, r, c = C.kraft, k = 1) => b.at(x, y, z, r, () => { b.box(0, 0, 0, .62 * k, .42 * k, .5 * k, c); b.box(0, .42 * k, 0, .1, .006, .505 * k, C.cream, { edge: 0 }); b.card(0, .1 * k, .252 * k, .3 * k, .2 * k, C.paper, { edge: 0 }); }); b.soft(-5.95, 1.9, .8, 1.5, .25, .32); crateBox(-6.05, 0, 1.4, .05); crateBox(-6.0, 0, 2.05, -.08, C.woodL); crateBox(-6.05, .42, 1.6, .12, C.woodL, .9); b.block(-6.05, 1.75, .8, 1.3);
   // 公用電話、公告板
   b.at(-6.5, 0, -.1, PI / 2, () => { b.box(0, .95, .06, .8, .95, .1, C.navy, { skip: 'n' }); b.box(0, 1.1, .2, .4, .55, .2, '#4f8a68'); b.box(-.1, 1.42, .31, .1, .22, .06, C.ink); b.card(.08, 1.3, .304, .18, .2, C.steel, { edge: 0 }); b.box(0, .92, .24, .86, .05, .4, C.woodL, { bottom: true }); b.sign(0, 1.92, .08, .8, .24, (g, W, H) => { plate(g, W, H, '#4f8a68'); txt(g, '公用電話', W / 2, H / 2, H * .74, '#fff6e2', 800); }, { ppm: 170 }); }); b.box(-6.2, 0, -.1, .5, .1, .7, C.steelD); b.block(-6.2, -.1, .6, .8);
-  b.at(-5.65, 0, 4.05, .2, () => { b.soft(0, 0, 1.5, .3, .22, .3); for (const s of [-1, 1]) b.box(s * .72, 0, 0, .07, 1.7, .07, C.woodD); b.box(0, .62, 0, 1.55, 1.05, .07, C.woodL); b.sign(0, .67, .04, 1.44, .95, (g, W, H) => { plate(g, W, H, '#6f9f86'); g.fillStyle = '#dd7d62'; g.fillRect(0, 0, W, H * .22); txt(g, '大家的消息', W / 2, H * .115, H * .15, '#fff6e2', 900); [[.05, .3, .26, .6, '#fffaf0'], [.37, .3, .27, .28, '#fbe6a8'], [.37, .63, .27, .28, '#f7d2c2'], [.7, .3, .25, .6, '#fffaf0']].forEach(([x, y, a, c, q]) => { g.fillStyle = 'rgba(40,50,40,.3)'; g.fillRect(x * W + 3, y * H + 4, a * W, c * H); g.fillStyle = q; g.fillRect(x * W, y * H, a * W, c * H); g.fillStyle = 'rgba(74,69,80,.45)'; for (let k = 1; k < c * 11; k++) g.fillRect((x + .02) * W, (y + .02 + k * .075) * H, (a - .04 - (k % 3) * .03) * W, 3); }); }, { ppm: 150 }); }); b.block(-5.65, 4.05, 1.6, .5);
+  b.at(-5.65, 0, 4.05, .2, () => { b.soft(0, 0, 1.5, .3, .22, .3); for (const s of [-1, 1]) b.box(s * .72, 0, 0, .07, 1.7, .07, C.woodD); b.box(0, .62, 0, 1.55, 1.05, .077, C.woodL); b.sign(0, .67, .04, 1.44, .95, (g, W, H) => { plate(g, W, H, '#6f9f86'); g.fillStyle = '#dd7d62'; g.fillRect(0, 0, W, H * .22); txt(g, '大家的消息', W / 2, H * .115, H * .15, '#fff6e2', 900); [[.05, .3, .26, .6, '#fffaf0'], [.37, .3, .27, .28, '#fbe6a8'], [.37, .63, .27, .28, '#f7d2c2'], [.7, .3, .25, .6, '#fffaf0']].forEach(([x, y, a, c, q]) => { g.fillStyle = 'rgba(40,50,40,.3)'; g.fillRect(x * W + 3, y * H + 4, a * W, c * H); g.fillStyle = q; g.fillRect(x * W, y * H, a * W, c * H); g.fillStyle = 'rgba(74,69,80,.45)'; for (let k = 1; k < c * 11; k++) g.fillRect((x + .02) * W, (y + .02 + k * .075) * H, (a - .04 - (k % 3) * .03) * W, 3); }); }, { ppm: 150 }); }); b.block(-5.65, 4.05, 1.6, .5);
   // 墊子：我家那格另外收得起來（要擺長桌）
   const mat = (i, c, c2) => { const [x, z] = BED[i]; b.soft(x, z, 2.1, 1.8, .16, .26); b.box(x, 0, z, 2.2, .06, 1.9, c, { layer: 'ground' }); for (const k of [-.55, 0, .55]) b.flat(x + k, z, .02, 1.88, .063, c2, { layer: 'ground', edge: 0 }); for (let k = 0; k < 4; k++) b.box(x - .825 + k * .55, .06, z - .74, .4, .05, .24, k % 2 ? C.cream : C.white, { layer: 'ground' }); };
   b.tagged('mats', () => { mat(1, '#8fb3c9', '#b7d0dc'); mat(2, '#a9c29a', '#c8d8ba'); mat(3, '#e6b27a', '#f2d0a5'); mat(4, '#b9a9cc', '#d3c8df'); mat(5, '#e6a08a', '#f3c3b3'); });
@@ -1114,7 +1142,8 @@ function buildGym(b) {
   b.tagged('mats', () => small(4.35, 3.55, 4, '#cdbb9a', '#e4d7bd'));
   b.tagged('mat0', () => { small(1.35, 1.35, 2, '#cdbb9a', '#e4d7bd'); mat(0, '#f0c766', '#f8dea0'); b.soft(-1.6, .22, 2.2, .2, .15, .25); for (let i = 0; i < 4; i++) b.at(-2.42 + i * .55, 0, .24, (i % 2 ? -1 : 1) * .16, () => b.box(0, 0, 0, .56, .92, .05, i % 2 ? '#efe0bd' : C.paper)); b.block(-1.6, .24, 2.3, .22); });
   const photo = (x, y, z, W, H, r, draw) => b.at(x, y, z, 0, () => { b.card(0, 0, 0, W, H, C.white); b.sign(0, H * .16, .008, W * .84, H * .74, draw, { ppm: 200 }); b.card(0, H - .03, .012, W * .34, .07, C.yellow, { edge: 0 }); }, 1, 0, r);
-  b.tagged('wallphoto', () => { photo(-2.42, .3, .33, .4, .46, .06, (g, W, H) => { plate(g, W, H, '#cfe3e6'); g.fillStyle = '#f3c9a4'; g.beginPath(); g.ellipse(W / 2, H * .52, W * .62, H * .6, 0, 0, TAU); g.fill(); g.fillStyle = '#3b2b2b'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(W / 2 + s * W * .24, H * .28, W * .08, H * .11, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(W / 2 + s * W * .1, H * .62, W * .055, H * .06, 0, 0, TAU); g.fill(); } g.strokeStyle = '#a2524a'; g.lineWidth = W * .05; g.beginPath(); g.arc(W / 2, H * .72, W * .2, .3, PI - .3); g.stroke(); }); photo(-1.62, .28, .33, .56, .46, -.04, (g, W, H) => { plate(g, W, H, '#f4ecd2'); g.strokeStyle = '#8f8a88'; g.lineWidth = H * .12; g.beginPath(); g.moveTo(0, H * .62); g.lineTo(W, H * .58); g.moveTo(W * .5, 0); g.lineTo(W * .48, H); g.stroke(); [['#dd7d62', .22, .28], ['#5f9e9b', .78, .26], ['#e3ab4a', .2, .84], ['#7fa668', .8, .82]].forEach(([c, x, y]) => { g.fillStyle = c; g.fillRect(W * (x - .1), H * (y - .1), W * .2, H * .2); }); g.strokeStyle = '#d9503f'; g.lineWidth = W * .02; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(W * .22, H * .4); g.lineTo(W * .5, H * .6); g.lineTo(W * .78, H * .4); g.stroke(); }); photo(-.86, .32, .33, .42, .42, .05, kidArt(0)); });
+  b.tagged('nosephoto', () => { photo(-2.42, .3, .33, .4, .46, .06, (g, W, H) => { plate(g, W, H, '#cfe3e6'); g.fillStyle = '#f3c9a4'; g.beginPath(); g.ellipse(W / 2, H * .52, W * .62, H * .6, 0, 0, TAU); g.fill(); g.fillStyle = '#3b2b2b'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(W / 2 + s * W * .24, H * .28, W * .08, H * .11, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(W / 2 + s * W * .1, H * .62, W * .055, H * .06, 0, 0, TAU); g.fill(); } g.strokeStyle = '#a2524a'; g.lineWidth = W * .05; g.beginPath(); g.arc(W / 2, H * .72, W * .2, .3, PI - .3); g.stroke(); }); });
+  b.tagged('wallphoto', () => { b.at(-3.0, 0, .62, .25, () => radioArt(b)); photo(-1.62, .28, .33, .56, .46, -.04, (g, W, H) => { plate(g, W, H, '#f4ecd2'); g.strokeStyle = '#8f8a88'; g.lineWidth = H * .12; g.beginPath(); g.moveTo(0, H * .62); g.lineTo(W, H * .58); g.moveTo(W * .5, 0); g.lineTo(W * .48, H); g.stroke(); [['#dd7d62', .22, .28], ['#5f9e9b', .78, .26], ['#e3ab4a', .2, .84], ['#7fa668', .8, .82]].forEach(([c, x, y]) => { g.fillStyle = c; g.fillRect(W * (x - .1), H * (y - .1), W * .2, H * .2); }); g.strokeStyle = '#d9503f'; g.lineWidth = W * .02; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(W * .22, H * .4); g.lineTo(W * .5, H * .6); g.lineTo(W * .78, H * .4); g.stroke(); }); photo(-.86, .32, .33, .5, .42, .05, familyArt); });
   b.tagged('fold', () => { const fx = 1.7, fz = -.05; b.soft(-1.2, 3.0, 1.1, .7, .2, .3); b.box(-1.2, .4, 3.0, 1.15, .05, .72, C.woodL); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(-1.2 + i * .48, 0, 3.0 + j * .28, .06, .4, .06, C.wood, { edge: 0 }); for (let i = 0; i < 6; i++) b.at(-1.5, .45 + i * .018, 2.97, (i % 3 - 1) * .09, () => b.box(0, 0, 0, .34, .016, .42, i % 2 ? C.paper : C.white)); b.block(-1.2, 3.0, 1.15, .72); for (const [x, z, r, k] of [[-2.72, 2.9, .4, 0], [-2.5, 3.15, -.5, 1], [-2.82, 3.25, 1.2, 2]]) b.at(x + fx, .45, z + fz, r, () => paperFrog(b, ['#8cbf62', '#a7d07a', '#74ab5a'][k], .3)); });
   // 長桌：第七天晚上
   b.tagged('table', () => { b.soft(0, .95, 6.6, 1.0, .3, .36); b.box(0, .68, .95, 6.7, .06, 1.04, C.woodL, { pat: PAT.plank }); for (const x of [-3.1, -1.05, 1.05, 3.1]) for (const s of [-1, 1]) b.box(x, 0, .95 + s * .4, .07, .68, .07, C.wood, { edge: 0 }); b.box(0, .742, .95, 6.72, .008, .5, '#f3e6c4', { edge: 0 }); for (let i = 0; i < 14; i++) b.box(-3.25 + i * .5, .744, .95, .14, .009, .5, i % 2 ? C.coral : C.teal, { edge: 0 }); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const x = -2.4 + i * 1.2, z = .95 + s * .33; b.cyl(x, .742, z, .06, .115, .07, 8, C.white, { top: b.pick([C.cream, C.mustard, C.apricot]) }); b.box(x + .19, .742, z, .016, .014, .24, C.woodD, { edge: 0 }); } b.cyl(-1.8, .742, .95, .19, .22, .17, 10, C.coral, { top: '#f4e2b0' }); b.cyl(1.8, .742, .95, .17, .2, .15, 10, C.teal, { top: C.leafL }); b.cyl(-.62, .742, .95, .1, .1, .24, 8, C.yellow); b.cyl(-.62, .82, .95, .103, .103, .09, 8, C.paper, { open: true, edge: 0 }); b.cyl(.72, .742, .98, .13, .2, .07, 8, C.paper); for (let i = 0; i < 4; i++) b.ball(.72 + Math.cos(i * 1.6) * .08, .84, .98 + Math.sin(i * 1.6) * .08, .07, b.pick([C.mustard, C.coral]), { low: true, wob: 0 }); bottleLamp(b, -2.75, .742, .95, .9); bottleLamp(b, 2.45, .742, .95, .9); halo(b, -2.75, .77, .95, .9, .5); halo(b, 2.45, .77, .95, .9, .5); for (const s of [-1, 1]) { b.soft(s * 1.8, 1.86, 2.3, .4, .22, .3); b.box(s * 1.8, .405, 1.86, 2.36, .06, .46, '#ecd2a0', { pat: PAT.plank }); b.box(s * 1.8, .3, 1.86, 2.0, .08, .06, '#cfa86f', { edge: 0 }); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(s * 1.8 + i * 1.02, 0, 1.86 + j * .15, .08, .41, .08, '#cfa86f', { edge: 0 }); b.block(s * 1.8, 1.86, 2.2, .3); } b.block(0, .95, 6.7, 1.0); });
@@ -1123,7 +1152,7 @@ function buildGym(b) {
   b.tagged('flower', () => b.at(3.0, .742, .95, .3, () => { b.cyl(0, 0, 0, .15, .2, .22, 8, C.brick, { top: C.soil }); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, r = i % 3 ? .15 : .06, y = .42 + (i % 3) * .07; b.rod([0, .2, 0], [Math.cos(a) * r, y, Math.sin(a) * r], .012, C.leafD, { n: 3 }); b.ball(Math.cos(a) * r, y + .04, Math.sin(a) * r, .075, b.pick([C.coral, C.pink, C.yellow, '#d86f8c']), { low: true, layer: 'leaf' }); } b.ball(0, .3, 0, .15, C.leaf, { low: true, layer: 'leaf' }); }));
   // 收起來的球、折疊椅
   b.box(6.0, 0, 3.6, .7, .6, 1.5, C.steel, { pat: PAT.tin }); for (let i = 0; i < 7; i++) b.ball(5.86 + (i % 2) * .28, .66, 3.05 + Math.floor(i / 2) * .33, .17, b.pick([C.coral, C.yellow, C.blue, C.brick]), { wob: 0 }); b.block(6.0, 3.6, .8, 1.6); b.soft(6.0, 3.6, .7, 1.5, .25, .32); pot(b, -6.05, 0, 3.05, 1.7, 1); b.round(-6.05, 3.05, .3); pot(b, -1.45, 0, 4.42, 1.0, 0); b.round(-1.45, 4.42, .25);
-  const spots = { entry: [0, 3.6, PI], desk: [-4.4, .62, .3, 'fix', 0, [-3.0, 2.35]], deskFront: [-3.0, 2.35, -PI * .75], phone: [-5.45, -.1, -PI / 2], board: [-4.3, 4.1, -PI * .6], stage: [0, -3.3, 0], toilet: [5.75, -3.4, 0], watch: [-.62, 3.5, .1], watchSide: [.12, 3.56, -.1], feastWu: [-4.5, 3.1, .9], feastLin: [3.5, 3.35, -.5], feastGuard: [4.75, -.8, -.45], feastAn: [4.05, -1.25, -.35], feastDad: [-3.85, .95, PI / 2 - .25, 'chair', 1], feastX: [3.85, .95, -PI / 2 + .3, 'chair', 1], feastBy: [3.95, -.25, -.5], pile: [-.2, 3.2, -PI / 2], foldA: [-.1, 2.45, -1.07], foldB: [.55, 2.95, -PI / 2], foldC: [-.6, 3.95, -2.5] };
+  const spots = { entry: [0, 3.6, PI], desk: [-4.4, .62, .3, 'fix', 0, [-3.0, 2.35]], deskFront: [-3.0, 2.35, -PI * .75], phone: [-5.45, -.1, -PI / 2], board: [-4.3, 4.1, -PI * .6], stage: [0, -3.3, 0], toilet: [5.75, -3.4, 0], watch: [-.62, 3.5, .1], watchSide: [.12, 3.56, -.1], feastWu: [-4.5, 3.1, .9], feastLin: [3.5, 3.35, -.5], feastGuard: [4.75, -.8, -.45], feastAn: [4.05, -1.25, -.35], feastDad: [-3.85, .95, PI / 2 - .25, 'chair', 1], feastX: [3.85, .95, -PI / 2 + .3, 'chair', 1], feastBy: [3.95, -.25, -.5], feastTeacher: [-3.3, -1.2, .45], pile: [-.2, 3.2, -PI / 2], foldA: [-.1, 2.45, -1.07], foldB: [.55, 2.95, -PI / 2], foldC: [-.6, 3.95, -2.5] };
   BED.forEach(([x, z], i) => 'abcd'.split('').forEach((k, j) => { spots[`bed${i}${k}`] = [x - .825 + j * .55, z + (j % 2 ? .22 : .1), 0]; })); for (let i = 0; i < 10; i++) spots['t' + (i + 1)] = [-2.4 + (i % 5) * 1.2, i < 5 ? .1 : 1.8, i < 5 ? 0 : PI, 'chair', 1];
   return {
     size: { w, d }, bounds: [-w / 2, w / 2, zn, d / 2], view: { dist: 12.6, height: 11.4, fov: 40 }, lampAt: [0, 3.5, .6],
@@ -1144,6 +1173,8 @@ const TOWN_TIME = {
   day: { sun: '#fff0d2', sunI: 2.8, pos: [-16, 27, 15], sky: '#dcecf2', gnd: '#e3c7a2', hemi: 1.75, glow: 0, lamp: 0, cloud: .2, sign: 0, bg: '#cfe0dc', shade: 1 },
   dusk: { sun: '#ffb271', sunI: 3.15, pos: [-23, 15, 14], sky: '#aab0de', gnd: '#d3a596', hemi: 1.6, glow: .62, lamp: .7, cloud: .12, sign: .42, bg: '#e8b596', shade: .9 },
   night: { dim: .6, sun: '#b4c3ee', sunI: 1.5, pos: [12, 22, 17], sky: '#a9b4e0', gnd: '#a897b0', hemi: 1.95, glow: .95, lamp: 3.6, cloud: 0, sign: .85, bg: '#343d63', shade: .8 },
+  // 結尾的黎明：太陽從東邊剛出來，窗戶的燈還留著一點
+  dawn: { sun: '#ffd09a', sunI: 3.0, pos: [21, 13, 13], sky: '#c6d3f2', gnd: '#e9bfa0', hemi: 1.75, glow: .2, lamp: .15, cloud: .1, sign: .1, bg: '#f6cfae', shade: .95 },
 };
 // 序章每用掉一段天光，就往這裡靠一點：太陽更低、影子更長、更多窗戶亮起來
 const TOWN_LATE = { dim: .92, sun: '#ff935f', sunI: 2.55, pos: [-26, 10.5, 9], sky: '#8b93cf', gnd: '#b98d98', hemi: 1.5, glow: .92, lamp: 2.1, cloud: .08, sign: .68, bg: '#c1848f', shade: .85 };
@@ -1162,8 +1193,8 @@ export function createWorld(THREE, opt = {}) {
   state.lit = []; state.blackout = false; state.dim = false; state.floor = 'f3';
   const mixT = (a, b, k) => { const o = { ...a }; for (const n in b) { if (typeof b[n] === 'number') o[n] = (a[n] ?? (n === 'dim' ? 1 : 0)) * (1 - k) + b[n] * k; else if (Array.isArray(b[n])) o[n] = a[n].map((v, i) => v * (1 - k) + b[n][i] * k); else o[n] = '#' + new THREE.Color(a[n]).lerp(new THREE.Color(b[n]), k).getHexString(); } return o; };
   const defs = [['town', buildTown, 2048, 7], ['home', buildHome, 1024, 21], ['store', buildStore, 1024, 33], ['center', buildCenter, 1024, 45], ['school', buildSchool, 1024, 57], ['shelter', buildShelter, 1024, 69], ['stair', buildStair, 1024, 81], ['gym', buildGym, 1024, 93]];
-  const REPLY = { value: 0 }, NAP = { value: 0 },   // NAP：暫時疏散的那幾棟，窗戶都是暗的
-     FROM = { value: new THREE.Vector2(0, -10) }, LIT = Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)), hands = {};
+  const NAP = { value: 0 },   // NAP：暫時疏散的那幾棟，窗戶都是暗的
+     LIT = Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)), hands = {};
   const tvs = { on: false, snow() {}, draw() {} }; // 電視：新聞或雪花
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
   const hit = (group, id, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(o[3], o[4], o[5]), hitMat); m.name = `hit-${id}`; m.position.set(o[0], o[1] + o[4] / 2, o[2]); m.userData = { id }; group.add(m); return m; };
@@ -1171,9 +1202,8 @@ export function createWorld(THREE, opt = {}) {
   const make = ([id, fn, atlas, seed]) => {
     const group = new THREE.Group(); group.name = `scene-${id}`; const b = new Builder(THREE, id, atlas, seed), D = fn(b), town = id === 'town';
     const lamps = b.lamps.length ? b.lamps : [[0, -99, 0, 1]];
-    const U = { uT: { value: 0 }, uGlow: { value: 0 }, uLampI: { value: 0 }, uCloud: { value: 0 }, uDim: { value: 1 }, uWarm: { value: new THREE.Color('#ffc477') }, uL: { value: lamps.map((l) => new THREE.Vector4(...l)) }, uReply: REPLY, uFrom: FROM, uNap: town ? NAP : { value: 0 }, uSI: { value: 0 }, uS: { value: town ? LIT : Array.from({ length: 5 }, () => new THREE.Vector4()) } };
-    const blocks = b.blocks, rounds = b.rounds, L = b.build(group, U), rad = .35, [x0, x1, z0, z1] = D.bounds;
-    if (L.winhalo) L.winhalo.visible = false;
+    const U = { uT: { value: 0 }, uGlow: { value: 0 }, uLampI: { value: 0 }, uCloud: { value: 0 }, uDim: { value: 1 }, uWarm: { value: new THREE.Color('#ffc477') }, uL: { value: lamps.map((l) => new THREE.Vector4(...l)) }, uNap: town ? NAP : { value: 0 }, uSI: { value: 0 }, uS: { value: town ? LIT : Array.from({ length: 5 }, () => new THREE.Vector4()) } };
+    const steps = b.steps(), blocks = b.blocks, rounds = b.rounds, L = b.build(group, U), rad = .35, [x0, x1, z0, z1] = D.bounds;
     if (L.sky) L.sky.castShadow = L.sky.receiveShadow = false;
     for (const k in L) { const t = k.split('@')[1]; if (t) { (tags[t] ||= []).push(L[k]); L[k].visible = !!shown[t]; } }
     // 走位查詢：先切成 1 公尺格子加速
@@ -1209,12 +1239,12 @@ export function createWorld(THREE, opt = {}) {
 
     // 光線：目標值與目前值，之間平滑過渡
     const num = ['dim', 'sunI', 'hemi', 'glow', 'lamp', 'cloud', 'sign', 'pt', 'beam', 'shade', 'lan'], colr = ['sun', 'sky', 'gnd', 'beamC', 'skyC', 'bg'], cur = { pos: new THREE.Vector3() }, tgt = { pos: new THREE.Vector3() };
-    const bg = new THREE.Color('#cfe0dc'); let settle = 0;
+    const bg = new THREE.Color('#cfe0dc'); let settle = 0, rate = 2.6;
     const push = () => {
       sun.color.copy(cur.sun); sun.intensity = cur.sunI; sun.position.copy(cur.pos); hemi.color.copy(cur.sky); hemi.groundColor.copy(cur.gnd); hemi.intensity = cur.hemi; U.uGlow.value = cur.glow; U.uLampI.value = cur.lamp; U.uCloud.value = cur.cloud; U.uDim.value = cur.dim; for (const n in L) if (n.startsWith('text')) { L[n].material.color.setScalar(cur.dim); if (n.startsWith('textGlow')) L[n].material.emissiveIntensity = cur.sign; } if (L.shade) L.shade.material.opacity = cur.shade; if (L.beam) { L.beam.material.color.copy(cur.beamC); L.beam.material.opacity = cur.beam; } if (L.sky) L.sky.material.color.copy(cur.skyC); if (pt) pt.intensity = cur.pt; bg.copy(cur.bg);
     };
     const applyTime = (phase, instant = true) => {
-      let base = (town ? TOWN_TIME : ROOM_TIME)[phase] || TOWN_TIME.day; if (phase === 'dusk' && state.k) base = town ? mixT(base, TOWN_LATE, state.k) : mixT(base, ROOM_TIME.night, state.k * .4);
+      let base = (town ? TOWN_TIME : ROOM_TIME)[phase] || (town ? TOWN_TIME : ROOM_TIME).day; if (phase === 'dusk' && state.k) base = town ? mixT(base, TOWN_LATE, state.k) : mixT(base, ROOM_TIME.night, state.k * .4);
       const on = state.power, o = OFF[phase] || OFF.day, v = { dim: 1, lamp: 0, cloud: 0, pt: 0, beam: 0, shade: 1, beamC: '#ffffff', skyC: '#ffffff', bg: '#6d8a80', ...base }; v.lan = 0;
       if (id === 'shelter') { v.sunI *= .42; v.hemi = Math.min(v.hemi, 1.05); v.sky = '#b8c2c6'; v.gnd = '#b39a80'; v.sun = '#dfe6ea'; v.pos = [-5, 11, 6]; v.pt = 14; v.beam = .3; v.glow = .8; v.sign = .5; v.bg = '#4d5f63'; v.lan = 5; }
       if (town && state.alarm) { const m = mixT(v, { sun: '#a8b8ea', sky: '#94aae0', gnd: '#9a94b4', bg: '#5d6c96' }, .62); Object.assign(v, m); v.sunI *= .74; v.hemi *= .95; v.lamp = Math.max(v.lamp, .9); v.sign *= .5; v.dim = .9; }
@@ -1224,21 +1254,24 @@ export function createWorld(THREE, opt = {}) {
       }
       if (id === 'stair') { v.bg = phase === 'night' ? '#4c5c60' : '#6d8a80'; if (on) v.pt *= .8; else if (state.blackout) v.bg = '#2c383d'; if (state.floor === 'b1') { v.beam = 0; v.hemi *= .92; } }
       if (id === 'gym') { v.pt *= 1.7; if (state.dim) { v.pt = 5; v.sunI = .75; v.sun = '#b3bfe6'; v.pos = [3, 12, -7]; v.hemi = 1.0; v.sky = '#a3a8d8'; v.gnd = '#a08c92'; v.glow = .5; v.beam = .34; v.beamC = '#8fa8f0'; v.skyC = '#2c3766'; v.sign = .12; v.bg = '#46585c'; } }
-      if (town && state.wink) { v.glow = 0; v.lamp *= .16; v.sign *= .25; v.hemi *= .4; v.sunI *= .6; v.dim *= .72; v.bg = '#12172e'; v.sky = '#8f9fe0'; v.gnd = '#6f6a96'; v.shade = .6; }   // 跟第三天停電夜一樣暗，窗光才跳得出來
-      if (id === 'home' && state.torch === 4 && !on && lan) v.lan = 4.5;
+      if (town && state.wink && phase !== 'dawn') { v.glow = 0; v.lamp *= .16; v.sign *= .25; v.hemi *= .4; v.sunI *= .6; v.dim *= .72; v.bg = '#12172e'; v.sky = '#8f9fe0'; v.gnd = '#6f6a96'; v.shade = .6; }   // 跟第三天停電夜一樣暗，紙環才看得出來
+      if (id === 'home' && state.torch >= 4 && !on && lan) v.lan = state.torch === 5 ? 8 : 4.5;
       if (town) U.uSI.value = on ? 0 : state.blackout ? 1.15 : .9;
-      const snap = instant || state.first || cur.sunI === undefined; for (const k of num) { tgt[k] = v[k] ?? 0; if (snap) cur[k] = tgt[k]; } for (const k of colr) { tgt[k] = new THREE.Color(v[k]); if (snap || !cur[k]) cur[k] = tgt[k].clone(); } tgt.pos.set(...v.pos); if (snap) cur.pos.copy(tgt.pos); settle = snap ? 0 : 2.5; if (tv) tv.material.color.set(on ? '#ffffff' : '#2b2933'); if (fill) fill.intensity = on ? .75 : .16; push(); if (lan) lan.intensity = cur.lan;
+      const snap = instant || state.first || cur.sunI === undefined; for (const k of num) { tgt[k] = v[k] ?? 0; if (snap) cur[k] = tgt[k]; } for (const k of colr) { tgt[k] = new THREE.Color(v[k]); if (snap || !cur[k]) cur[k] = tgt[k].clone(); } tgt.pos.set(...v.pos); if (snap) cur.pos.copy(tgt.pos); rate = phase === 'dawn' ? .75 : 2.6; settle = snap ? 0 : phase === 'dawn' ? 8 : 2.5;   // 天亮要慢慢亮
+      if (tv) tv.material.color.set(on ? '#ffffff' : '#2b2933'); if (fill) fill.intensity = on ? .75 : .16; push(); if (lan) lan.intensity = cur.lan;
     };
-    scenes[id] = { group, size: D.size, walk, spots, marks, doors, props, view: D.view, applyTime, background: bg };
+    scenes[id] = { group, size: D.size, walk, floor: (x, z) => steps(x, z, shown), spots, marks, doors, props, view: D.view, applyTime, background: bg };
     if (town) { // 輪椅用的走位：多了路緣石
-      const jam = blocks.find((r) => r.tag === 'scoot'); scenes.town.wheelWalk = (x, z) => walk(x, z) && !onCurb(x, z);
+      const jam = blocks.find((r) => r.tag === 'scoot'); const high = blocks.filter((r) => (r.tag ? r.tag === 'truck' || r.tag === 'bus' : r[1] - r[0] >= 4 && r[3] - r[2] >= 4));
+      scenes.town.tall = (x, z) => high.some((r) => (!r.tag || shown[r.tag]) && x > r[0] && x < r[1] && z > r[2] && z < r[3]);   // 比人高、會擋住視線的：房子和大車
+      scenes.town.wheelWalk = (x, z) => walk(x, z) && !onCurb(x, z);
       scenes.town.bumpAt = (x, z) => (shown.scoot && x > jam[0] - .4 && x < jam[1] + .4 && z > jam[2] - .4 && z < jam[3] + .4 ? 'scoot' : onCurb(x, z) ? 'curb' : walk(x, z) ? null : 'wall');
       extras(group);
     }
     if (L.goods) scenes[id].setStock = (full) => { L.goods.visible = !!full; };
     if (L.textGlowS && town) anim.push((dt, t) => { if (state.alarm) L.textGlowS.material.emissiveIntensity = 1.05 + Math.sin(t * 2.6) * .4; });
     anim.push((dt, t) => {
-      U.uT.value = t; if (settle > 0) { settle -= dt; const k = 1 - Math.exp(-dt * 2.6); for (const n of num) cur[n] += (tgt[n] - cur[n]) * k; for (const n of colr) cur[n].lerp(tgt[n], k); cur.pos.lerp(tgt.pos, k); if (settle <= 0) { for (const n of num) cur[n] = tgt[n]; for (const n of colr) cur[n].copy(tgt[n]); cur.pos.copy(tgt.pos); } push(); }
+      U.uT.value = t; if (settle > 0) { settle -= dt; const k = 1 - Math.exp(-dt * rate); for (const n of num) cur[n] += (tgt[n] - cur[n]) * k; for (const n of colr) cur[n].lerp(tgt[n], k); cur.pos.lerp(tgt.pos, k); if (settle <= 0) { for (const n of num) cur[n] = tgt[n]; for (const n of colr) cur[n].copy(tgt[n]); cur.pos.copy(tgt.pos); } push(); }
       if (lan) lan.intensity = cur.lan * (1 + Math.sin(t * 7.3) * .03 + Math.sin(t * 12.1) * .025); if (tv) tvs.draw(t); if (tv && state.power) { const f = .94 + Math.sin(t * 3.1) * .04; tv.material.color.setRGB(f, f, f); }
     });
 
@@ -1266,7 +1299,7 @@ export function createWorld(THREE, opt = {}) {
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: .34, blending: THREE.AdditiveBlending, depthWrite: false })); pool.rotation.x = -PI / 2; pool.position.set(at.table[0], .03, at.table[2]); up.add(pool);
     const lie = one(); lie.position.set(...at.lie); lie.position.y += .07; lie.rotation.z = PI / 2; lie.rotation.y = -.35; const spot = new THREE.Mesh(new THREE.CylinderGeometry(.7, .085, 1.7, 20, 1, true), add('#ffd98a', .2)); spot.position.y = 1.2; lie.add(spot);
     up.visible = lie.visible = false; group.add(up, lie);
-    const { x: x0, y: y0, z: z0 } = lan.position; torchOn = (n) => { up.visible = n === 2 || n === 3; show('lamps3', n === 4); pair[1].visible = n === 3; lie.visible = n === 1; lan.position.y = n >= 2 ? 2.15 : y0; lan.position.x = n === 4 ? 2.4 : x0; lan.position.z = n === 4 ? -.8 : z0; };
+    const { x: x0, y: y0, z: z0 } = lan.position; torchOn = (n) => { up.visible = n === 2 || n === 3; show('lamps3', n === 4); show('lampDine', n === 5); pair[1].visible = n === 3; lie.visible = n === 1; lan.position.y = n >= 2 ? 2.15 : y0; lan.position.x = n === 4 ? 2.4 : x0; lan.position.z = n === 4 ? -.8 : z0; };
   }
   // ---------------------------------------------------------------- 後五天：會動的車、青蛙路、手上的燈
   const pigeon = { g: null, head: null }, rides = new Map(), kids = {}; let frogs = null, ringG = null, glow = null;
@@ -1318,13 +1351,13 @@ export function createWorld(THREE, opt = {}) {
     set(name, v) {
       if (name === 'clean') { show('junk', !v); show('neat', v); } else if (name === 'posters') for (const i of [1, 2, 3]) show('p' + i, v === true || (Array.isArray(v) && v.includes(i))); else if (name === 'tape') for (const i of [1, 2, 3]) show('q' + i, v.includes(i));
       else if (name === 'lit') {
-        const list = Array.isArray(v) ? v : [], names = Object.keys(LAMPS5); if (v === 'reply') { if (!REPLY.value) REPLY.value = .001; return; }
-        REPLY.value = 0; state.lit = list; names.forEach((k, i) => { const on = list.includes(k), [x, y, z] = LAMPS5[k]; show('lit_' + k, on); LIT[i].set(x + (k === 'yi' ? -.35 : 0), y + .5, z + .7, on ? 6.6 : 0); });
-      } else if (name === 'wink') { state.wink = !!v; for (const m of scenes.town?.group.children || []) if (m.name === 'town-winhalo') m.visible = !!v; scenes.town?.applyTime(state.phase, true); } else if (name === 'blackout' || name === 'dim') { state[name] = !!v; if (name === 'dim') show('dim', v); all(true); } else if (name === 'floor') {
+        const list = Array.isArray(v) ? v : [], names = Object.keys(LAMPS5);
+        state.lit = list; names.forEach((k, i) => { const on = list.includes(k), [x, y, z] = LAMPS5[k]; show('lit_' + k, on); LIT[i].set(x + (k === 'yi' ? -.35 : 0), y + .5, z + .7, on ? 1.1 : 0); });
+      } else if (name === 'wink') { state.wink = !!v; scenes.town?.applyTime(state.phase, true); } else if (name === 'blackout' || name === 'dim') { state[name] = !!v; if (name === 'dim') show('dim', v); all(true); } else if (name === 'floor') {
         const f = ['f3', 'f2', 'f1', 'b1'].includes(v) ? v : 'f3'; state.floor = f; for (const q of ['f3', 'f2', 'f1', 'b1']) show(q, q === f); show('fdown', f !== 'b1'); scenes.stair?.applyTime(state.phase, true);
       } else if (name === 'put') {
         for (const k in PUT_OFF) { const at = PUT_AT[v?.[k]]; if (at) put('put_' + k, at[0] + PUT_OFF[k][0], at[1] + PUT_OFF[k][1], PUT_OFF[k][2]); show('put_' + k, !!at); }
-      } else if (name === 'mats' || name === 'table') { state[name] = !!v; const m = state.mats !== false, t = !!state.table; group2(() => { show('mats', m); show('mat0', m && !t); show('table', t); }); if (!m || t) show('wallphoto', shown.wallphoto && m && !t); } else if (name === 'wallphoto') show('wallphoto', v && shown.mat0);
+      } else if (name === 'mats' || name === 'table') { state[name] = !!v; const m = state.mats !== false, t = !!state.table; group2(() => { show('mats', m); show('mat0', m && !t); show('table', t); }); if (!m || t) { show('wallphoto', shown.wallphoto && m && !t); show('nosephoto', shown.nosephoto && m && !t); } } else if (name === 'wallphoto') { show('wallphoto', v && shown.mat0); show('nosephoto', v === 'nose' && shown.mat0); }
       else if (name === 'pigeon') { show('pigeon', v); if (pigeon.g) pigeon.g.visible = !!v; } else if (name === 'wheel') group2(() => { show('wheelT', v === true || v === 'town'); show('wheelS', v === 'shelter'); });
       else if (name === 'bus') { rides.delete('bus'); put('bus', ...BUS_AT); show('bus', v); } else if (name === 'torch') { state.torch = +v || 0; torchOn?.(state.torch); scenes.home.applyTime(state.phase, true); scenes.shelter.applyTime(state.phase, true); } else { if (name === 'closed') NAP.value = v ? 1 : 0; show(name, v); }
     },
@@ -1345,7 +1378,6 @@ export function createWorld(THREE, opt = {}) {
     update(dt, t) {
       state.first = false; const d = Math.min(dt || 0, .1); for (const f of anim) f(d, t || 0);
       for (const [k, r] of rides) { r.t += d; if (r.t >= r.R.T) { rides.delete(k); r.R.end(); r.ok(); } else r.R.step(r.t); }
-      if (REPLY.value > 0) REPLY.value = Math.min(60, REPLY.value + d);
       if (pigeon.g?.visible) { const a = t * .55 % 1, b = Math.floor(t * .55); pigeon.head.rotation.set(0, [.5, -.6, .1, .8, -.2][b % 5], [0, .45, -.35, 0, .3][b % 5] * smooth(a * 4)); pigeon.head.position.z = .14 + Math.max(0, Math.sin(t * 5)) * .02 * (b % 2); }
       if (frogs) { let go = false; for (let i = 0; i < frogs.list.length; i++) { if (frogs.hop[i] >= 0) { frogs.hop[i] += d * 2.4; if (frogs.hop[i] >= 1) frogs.hop[i] = -1; go = true; } if (frogs.pop[i] < 1) { frogs.pop[i] = Math.min(1, frogs.pop[i] + d * 3); go = true; } } if (go) drawFrogs(); }
     },

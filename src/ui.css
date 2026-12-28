@@ -352,3 +352,13 @@
 }
 
 @media (max-width: 359px) { .ui .ttl .menu .btn { font-size: 17px; padding-inline: 4px; } }
+/* 開頭畫面：字牌不可以被右上角的按鈕壓到 */
+@media (min-width: 560px) and (max-width: 1000px) and (min-height: 481px), (min-width: 560px) and (max-width: 1000px) and (orientation: portrait) { .ui .ttl h1 span { padding-top: calc(max(68px, 5vh) + var(--d, 0px)); } }
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 599px) { .ui .ttl .tools a { width: 46px; padding: 0; justify-content: center; } .ui .ttl .tools a span { display: none; } }
+/* 印出來貼在家裡的那一張 */
+.ui .print { margin-top: 16px; padding: 14px; border-radius: 8px; background: #fffaf0; box-shadow: 0 2px 0 #dcc084; display: grid; grid-template-columns: minmax(104px, 34%) 1fr; gap: 16px; align-items: center; }
+.ui .print .a4 { display: block; width: 100%; aspect-ratio: 210 / 297; border-radius: 3px; background: #fbf4e3; box-shadow: 0 1px 2px rgba(60, 40, 10, .3), 0 8px 18px rgba(60, 40, 10, .22); transform: rotate(-1.2deg); }
+.ui .print .big { font-size: 19px; font-weight: 800; line-height: 1.4; } .ui .print p { font-size: 16px; line-height: 1.55; }
+.ui .end .print .btn.pdf { width: 100%; margin-top: 12px; padding-inline: 8px; color: #fffaf0; background: var(--warm); box-shadow: 0 4px 0 #8a3718; } .ui .print .btn:disabled { opacity: .5; } .ui .print .tip:not(:empty) { margin-top: 12px; }
+@media (max-width: 479px) { .ui .print { grid-template-columns: 1fr; justify-items: center; } .ui .print .a4 { width: min(190px, 70%); } .ui .print > :not(.a4) { width: 100%; } }
+.ui .end .ver span { display: inline-block; } .ui .end .ver a, .ui .end .lines a { display: inline; }   /* 放得下就接在同一行；上下的留白不佔行高，手指還是好按 */

@@ -7,7 +7,7 @@ const cnt = (n) => (n === 2 ? '兩' : han(n));   // 後面接量詞時用：兩�
 const han = (n) => (n < 10 ? HAN[n] : n < 20 ? '十' + (n > 10 ? HAN[n - 10] : '') : HAN[Math.floor(n / 10)] + '十' + (n % 10 ? HAN[n % 10] : ''));
 
 // 每天早上 calm 會先掉一些：日子一天一天過，本來就會累。顧人和被顧，才補得回來。
-// 可以放燈的五扇窗：lit 用的名字對到鎮上的物件
+// 可以送燈的五戶：lit 用的名字對到鎮上的物件。燈放在屋裡，窗簾拉好，光不往外照
 const WINDOW = { chen: ['lampChen', '陳奶奶家'], yi: ['lampYi', '小怡家'], store: ['lampStore', '林記'], center: ['lampCenter', '活動中心'], shelter: ['lampShelter', '大樓'] };
 const PLACE = { putDoor: '門邊', putSofa: '沙發旁', putTable: '餐桌旁', putWater: '水桶旁' };
 
@@ -143,20 +143,20 @@ async function lampNight(k) {
   g.time('night'); g.power(false); g.show('blackout', true); g.show('lit', lit); g.music('quiet'); k.hand(beam(k));
 
   g.place('dad', 'town', 'gate'); g.place('bro', 'town', 'homeDoor'); g.place('wu', 'town', 'corner');
-  k.hush('bro', '我抱燈，妳照路。我們是送光公司。', '姊，妳慢一點。光走太快，我會掉到外面。');
-  for (const [s, t] of [['home', '燈還沒送完。先走一圈再回家。'], ['store', '鐵門拉下來了。窗台在旁邊。'], ['center', '門關著。窗台在旁邊。'], ['school', '校門關著，裡面沒有人。'], ['shelter', '門留了一條縫。窗台在旁邊。']]) g.lockDoor(s, t);
+  k.hush('bro', '我抱燈，妳照腳邊就好。我們是送光公司。', '姊，妳慢一點。光走太快，我會掉到外面。');
+  for (const [s, t] of [['home', '燈還沒送完。先走一圈再回家。'], ['store', '鐵門拉下來了。敲敲旁邊的窗。'], ['center', '門關著。敲敲旁邊的窗。'], ['school', '校門關著，裡面沒有人。'], ['shelter', '門留了一條縫。敲敲旁邊的窗。']]) g.lockDoor(s, t);
 
   const left = () => total - lit.length, dark = () => Object.keys(WINDOW).filter((w) => !lit.includes(w));
-  const goal = (point = true) => {   // 還沒亮的窗台一起發光，想先去哪家都可以
-    g.goal(point ? `還有 ${left()} 支燈，挑有光圈的窗台放` : `還有 ${left()} 支燈，要放在誰家窗邊？`, point ? dark().map((w) => ({ scene: 'town', spot: WINDOW[w][0] })) : null, { count: [lit.length, total] });
+  const goal = (point = true) => {   // 還沒有燈的那幾家一起發光，想先去哪家都可以
+    g.goal(point ? `還有 ${left()} 支燈，送到有光圈的那幾家` : `還有 ${left()} 支燈，要送給誰家？`, point ? dark().map((w) => ({ scene: 'town', spot: WINDOW[w][0] })) : null, { count: [lit.length, total] });
   };
 
   // 屋主探出頭來說一句
   const owner = {
     chen: { at: [['chen', 'chenDoor']], line: ['chen', '哎呀，我以為天亮了。害我差點去煮早餐。'], more: ['這盞燈比我孫子還乖，放著就亮。', '早餐明天再煮。蔥還在睡。'] },
-    yi: { at: [['yi', 'alleyMate']], line: ['yi', '我爸說過，海上最遠看得到的，就是窗戶的燈。'], more: ['我把它往窗邊推了一點。這樣遠一點也看得到。', '這樣他就知道是哪一扇了。'] },
+    yi: { at: [['yi', 'alleyMate']], line: ['yi', '燈放桌上，窗簾拉好。我爸說，光不要照到外面去。'], more: ['從外面看是黑的，裡面其實好亮。', '像一個祕密基地。我爸回來，我要帶他看。'] },
     store: { at: [['lin', 'storeDoor']], line: ['lin', '亮了！那罐鳳梨看起來好貴。'], more: ['有這盞燈，我覺得我開的是百貨公司。', '快回家，路上看腳下。'] },
-    center: { at: [['wu', 'centerDoor']], line: ['wu', '燈放屋裡就好，不用掛外面。來，這盞我顧。'], more: ['我影子好大。第一次覺得自己很高。', '我會一直看著它。它也一直看著我。'] },
+    center: { at: [['wu', 'centerDoor']], line: ['wu', '燈放屋裡，窗簾拉起來，不要照到外面。這盞我顧。'], more: ['我影子好大。第一次覺得自己很高。', '我會一直看著它。它也一直看著我。'] },
     shelter: { at: [['guard', 'shelterDoor'], ['an', 'shelterWin']], line: ['an', '外公說他不怕黑。他一直在唱歌。'], more: ['現在有燈了，可是他還在唱。', '第二首了。都是同一首。'] },
   };
   const appear = (w) => { for (const [who, spot] of owner[w].at) g.place(who, 'town', spot); k.hush(owner[w].line[0], ...owner[w].more); };
@@ -173,11 +173,11 @@ async function lampNight(k) {
   };
   const meet = (id, at, r) => { if (!P.met.includes(id)) k.near(at, r, scare(id)); };
   meet('mirror', { scene: 'town', spot: 'mirror' }, 1.9); meet('laundry', { scene: 'town', spot: 'laundry' }, 1.6); meet('wu', 'wu', 2.2);
-  k.hush('wu', '我出來巡一圈。燈放屋裡就好，不用掛外面。', '我不是怕黑。我是跟它還不熟。');
+  k.hush('wu', '我出來巡一圈，看大家窗簾拉好了沒。', '我不是怕黑。我是跟它還不熟。');
 
   const lane = () => {
     g.place('yi', 'town', 'alleyMate');
-    k.hush('dad', '燈都送完啦？你們走過的地方，都還亮著。');
+    k.hush('dad', '燈都送完啦？從外面看不出來，裡面都亮著。');
     g.goal('小怡在巷子裡揮手，過去找她', { who: 'yi' });
     const go = async () => { k.near('yi', 0, null); k.emit('lane'); };
     k.talk('yi', go); k.near('yi', 2.2, go);
@@ -195,10 +195,10 @@ async function lampNight(k) {
   for (const w of lit) appear(w);
 
   // 不知道往哪走的時候，問爸爸或陳奶奶
-  k.talk('dad', async () => { await say('dad', `我從這裡數，還有 ${dark().length} 家暗著。慢慢走，看不清楚就停下來。`); if (left()) goal(true); });
+  k.talk('dad', async () => { await say('dad', `我從這裡數，還有 ${dark().length} 家沒有燈。慢慢走，看不清楚就停下來。`); if (left()) goal(true); });
   if (!lit.includes('chen') && F.chenRadio) {
     g.place('chen', 'town', 'chenDoor');
-    k.talk('chen', async () => { await say('chen', `我聽著廣播幫妳數。還有 ${dark().length} 家暗著。`); if (left()) goal(true); });
+    k.talk('chen', async () => { await say('chen', `我聽著廣播幫妳數。還有 ${dark().length} 家沒有燈。`); if (left()) goal(true); });
   }
 
   g.goal('');
@@ -206,22 +206,49 @@ async function lampNight(k) {
     await g.warp('town', 'homeDoor'); k.follow('bro', true);
     if (!again) {
       await say('dad', '慢慢走。看不清楚，就停下來。');
-      await say('dad', '奶奶家、小怡家、林記、活動中心、大樓，都還暗著。');
+      await say('dad', '奶奶家、小怡家、林記、活動中心、大樓，都還沒有燈。敲敲窗，交到屋裡去。');
     }
     if (left()) goal(); else lane();
   });
   await k.until('lane');
   await k.cut(async () => {
     g.goal('');
-    await say('yi', '我們來約一個暗號。窗戶亮三下，就是晚安。', 'smile');
-    await g.beat({ kind: 'flash', n: 3, title: '亮三下，說晚安', hint: '點一下，亮一下', says: { 1: '一下', 2: '兩下', 3: '晚安' } });
-    g.frame('lights', 1.9, 1.6); g.show('lit', 'reply');
-    await g.wait(5);                                  // 整個鎮互道晚安，不出字
-    await say(null, '沒分到燈的那幾家，也亮了。是鄰居分過去的。');
+    g.frame('lights', 1.9, 1.6); await g.wait(2.6);   // 送完了，安靜看一眼整條街
+    await say(null, '沒分到燈的那幾家，鄰居也分過去了。整條街靜靜的。');
     const low = g.res.calm < 68;
     k.add({ calm: 10 });
     g.frame(null);
     if (low) { g.place('wu', 'town', 'alley'); await say('wu', '走，我送你們回家。其實是我不敢自己走。', 'smile'); }
+    // 回家：先拉上窗簾，才點燈，一家人圍著燈吃飯
+    g.lockDoor('home', null);
+    k.enter('home', async () => {
+      g.remove('dad'); g.place('mom', 'home', 'kitchen');
+      g.lockDoor('town', '晚了，今天不出門了。');
+      k.hush('mom', '湯快好了。窗簾先拉起來。', '拉好就來坐。每個人都有一碗。');
+      await say('mom', '回來啦。先把窗簾拉上，我們再點燈。', 'smile');
+      g.goal('把窗簾拉上', { scene: 'home', spot: 'window' });
+      k.prop('home', 'window', async () => {
+        k.prop('home', 'window', async () => say(null, '窗簾拉好了。光留在家裡。'));
+        g.show('drawn', true); g.sfx('door'); await g.wait(.7);
+        await g.turn(() => { k.follow('bro', false); k.hand(0); g.show('torch', 5); g.place('dad', 'home', 'seat1'); g.place('mom', 'home', 'seat2'); g.place('bro', 'home', 'seat3'); });
+        k.hush('dad', '坐吧。妳的那碗，我先盛好了。'); k.hush('mom', '快坐下。湯還熱著。');
+        k.talk('bro', async () => { k.emit('dine'); });
+        g.goal('坐到小宇旁邊，一起吃飯', { who: 'bro' });
+      });
+    });
+    g.goal('回家吃飯', { scene: 'town', spot: 'homeDoor' });
+  });
+  await k.until('dine');
+  await k.cut(async () => {
+    g.goal('');
+    await g.turn(() => { g.place('qing', 'home', 'seat4'); for (const w of ['dad', 'mom', 'bro', 'qing']) g.mood(w, 'smile'); g.frame('dinner', .62); });
+    await say('bro', '姊，我們也有留一支給自己。', 'smile');
+    await say('dad', '剛剛一路走回來，外面都是黑的。可是我知道，每一家都亮著。', 'smile');
+    await g.wait(.8);
+    await say('mom', '湯要涼了。大家先吃飯。', 'smile');
+    k.add({ food: -1, calm: 6 });
+    await say(null, '窗簾拉著，光留在屋裡。一家人慢慢吃完這頓飯。');
+    await g.wait(1.4);
   });
   delete F.d3n;
 }
@@ -238,7 +265,7 @@ async function wheelDay(k) {
 
   g.place('mom', 'home', 'kitchen'); g.place('dad', 'home', 'seat1'); g.place('bro', 'town', 'benchSide');
   g.place('chen', 'town', 'chenDoor'); g.place('kai', 'town', 'cornerIn'); g.place('guard', 'shelter', 'middle'); g.place('an', 'shelter', 'stairs');
-  g.show('wheel', P.stage === 'push' ? false : P.has ? 'town' : 'shelter');
+  g.show('wheel', P.stage === 'push' ? false : F.clean ? 'town' : P.has ? false : 'shelter');
   homeProps(k); townProps(k);
   k.hush('mom', '電早上來了一陣子，手機先充好了。', '跟奶奶說不用急。配售站會一直開著。');
   k.hush('dad', '我開車八年，教妳一句：轉彎前，先看路面。', '輪椅跟公車一樣。乘客舒服，最重要。');
@@ -304,7 +331,8 @@ async function wheelDay(k) {
 
   const sit = async () => {
     if (F.clean) await say(null, '輪椅在門口。上面有字條：「那天搬出來的，我擦過了。阿昌。」');
-    g.show('wheel', false); g.place('chen', 'town', 'wheel', 'wheel'); g.sfx('good');
+    k.near('chen', 0, null);
+    await g.turn(() => { g.cart(false); g.show('wheel', false); g.lockDoor('home', null); g.place('chen', 'town', 'wheel', 'wheel'); }); g.sfx('good');
     await say('chen', '我這輩子第一次有司機。妳有駕照嗎？', 'smile');
     if (F.chenHelped) await say('chen', '警報那天妳牽我，今天妳推我。我越來越省力了。', 'smile');
     push();
@@ -314,19 +342,25 @@ async function wheelDay(k) {
     await say('chen', '我的腳今天不肯走。大樓那位阿昌，說他有一台輪椅。');
     g.goal('去大樓地下室找阿昌伯借輪椅', { who: 'guard' });
   });
+  // 空輪椅一路推在手上，推到陳奶奶面前才放下
+  const cart = () => {
+    g.cart(true); g.lockDoor('home', '門口有一階。先把輪椅推去給陳奶奶。');
+    k.near('chen', 2.2, () => sit());
+  };
   k.hush('guard', '輪子我上過油了。推起來不會叫。', '用完放著，隨時有人要坐。');
   if (!P.has) k.talk('guard', async () => {
     await say('guard', '輪椅有！它在腳踏車後面的後面。');
-    await g.turn(() => g.show('wheel', 'town'));
     await say(null, '你們搬開四台腳踏車。它在最裡面，坐墊還是新的。');
-    P.has = true; g.sfx('pick'); k.hush('guard', '輪子我上過油了。推起來不會叫。', '用完放著，隨時有人要坐。');
+    await g.turn(() => { g.show('wheel', false); g.place('qing', 'shelter', 'entry'); cart(); }); g.sfx('pick');
+    await say('guard', '樓梯我幫妳抬。上去以後，換妳推。', 'smile');
+    P.has = true; k.hush('guard', '輪子我上過油了。推起來不會叫。', '用完放著，隨時有人要坐。');
     g.goal('把輪椅推去陳奶奶家', { who: 'chen' }); g.save();
   });
 
   if (P.stage !== 'push') g.goal('去看看陳奶奶', { who: 'chen' });
   await k.cut(async () => {
     if (P.stage === 'push') { await g.warp('town', 'wheel'); g.place('chen', 'town', 'wheel', 'wheel'); push(); return; }
-    if (again) { await g.warp('town', 'homeDoor'); g.music('town'); return; }
+    if (again) { await g.warp('town', 'homeDoor'); g.music('town'); if (P.has && !F.clean) { cart(); g.goal('把輪椅推去陳奶奶家', { who: 'chen' }); } return; }
     await g.warp('home', 'entry');
     await say('mom', '雜貨店空了，活動中心有物資配售站。陳奶奶走不動，妳去看看。');
     if (F.food === 'two' || F.ama === 'text') k.near({ scene: 'home', spot: 'door' }, 1.6, async () => {
@@ -629,11 +663,11 @@ async function photoDay(k) {
   await k.cut(async () => {
     g.goal(''); k.follow('bro', false); g.music('home');
     await g.turn(() => {
-      g.time('night'); g.show('beds', true); g.lockDoor('town', '很晚了。今晚全家睡客廳。');
+      g.time('night'); g.show('beds', true); g.lockDoor('town', '很晚了。今晚全家睡在一起。');
       g.place('qing', 'home', 'entry'); g.place('mom', 'home', 'seat2'); g.place('dad', 'home', 'seat1'); g.place('bro', 'home', 'tv');
     });
-    await say('dad', '今晚睡客廳，離窗戶遠一點，離彼此近一點。');
-    await say('dad', '我們這棟的地下室也清出來了。半夜響就往下走，不用出門。');
+    await say('dad', '床都鋪到樓梯間這一頭了。離窗戶最遠，跟外面隔兩道牆最好。');
+    await say('dad', '地下室也清出來了。半夜響就往下走。對面阿伯也說好了，我敲門他就出來。');
     if (g.res.water < 7) { await say('mom', '里長放了一壺水在門口。他說我們家的份，他記得。', 'smile'); k.add({ water: 4 }); }
     k.hush('dad', '昨晚我踢到桌角三次。貼了膠帶，換我去撞膠帶。', '地下室是阿昌伯來幫忙清的。以前只堆了紙箱。', '想想半夜起來，最先要拿哪一樣。');
     // 糧食夠，就分得出去；不夠，換別人想到你們
@@ -660,7 +694,7 @@ async function darkNight(k) {
   if (!again) { k.add({ calm: -6 }); F.d5n = { at: 'home' }; }
   const P = F.d5n;
   const put = (F.put ||= { torch: 'putTable', shoes: 'putDoor', bag: 'putSofa', dino: 'putWater' });
-  g.time('night'); g.power(false); g.show('blackout', true); g.music(null);
+  g.time('night'); g.power(false); g.show('blackout', true); g.show('drawn', true); g.music(null);
   g.lockDoor('town', '先牽好大家的手，再一起出門。');
   k.siren('night');
 
@@ -670,7 +704,7 @@ async function darkNight(k) {
   delete F.d5n;
 
   async function inBedroom() {
-    const rest = { ...put }, got = new Set(), hands = new Set();
+    const rest = { ...put }, got = new Set();
     if (F.dino === 'with') { rest.dino = null; got.add('dino'); }   // 續玩：隊長剛剛已經摸到了
     let lit = false, tries = 0;
     g.show('beds', true); g.show('put', rest); k.hand(0);
@@ -704,26 +738,16 @@ async function darkNight(k) {
       }
       lit = true; k.hand(beam(k)); g.sfx('good');
       await say('qing', '找到了！白天的我，好可靠。', 'smile');
-      join();
+      await join();
     });
-    // 燈亮了，把家人一個一個牽起來
+    // 燈亮了，家人馬上跟上來：不在屋裡點名，邊走邊數
     const order = ['bro', 'mom', 'dad'];
-    const goal = () => {
-      const left = order.filter((w) => !hands.has(w));
-      if (left.length) g.goal(`牽起${left.map((w) => ({ bro: '小宇', mom: '媽媽', dad: '爸爸' }[w])).join('、')}的手`, left.map((who) => ({ who })), { count: [hands.size, 3] });
-      else { g.goal('到門口點名', { scene: 'home', spot: 'door' }); k.near({ scene: 'home', spot: 'door' }, 1.5, async () => k.emit('door')); }
-    };
-    const LINE = {
-      bro: () => ['bro', got.has('dino') ? '隊長妳幫我拿了！那我抓緊妳。' : F.meet ? '會合點今天是門口。我記得。' : '姊，妳的手比較暖。', 'smile'],
-      mom: () => ['mom', got.has('bag') ? '一個牽一個。包包妳背著，我來拿水。' : '一個牽一個。包包我拿了。', 'smile'],
-      dad: () => ['dad', got.has('shoes') ? '我走最後面，看得到大家。' : '鞋子我都拿了。我走最後面。'],
-    };
-    const join = () => {
-      for (const w of order) k.talk(w, async () => {
-        hands.add(w); k.follow(w, true); k.hush(w, ...{ bro: ['抓緊了。妳往前走。'], mom: ['我在妳後面。'], dad: ['都跟上了。走吧。'] }[w]); g.sfx('note');
-        await say(...LINE[w]()); goal();
-      });
-      goal();
+    const join = async () => {
+      for (const w of order) { k.follow(w, true); k.hush(w, { bro: '抓緊了。妳往前走。', mom: '我在妳後面。', dad: '都跟上了。走吧。' }[w]); }
+      if (got.has('dino')) await say('bro', '隊長妳幫我拿了！那我抓緊妳。', 'smile');
+      else await say('dad', got.has('shoes') && got.has('bag') ? '都帶了。走，邊走邊數人。' : '鞋子和包包我們拿了。走，邊走邊數人。');
+      g.goal('走，下樓到地下室', { scene: 'home', spot: 'door' });
+      k.near({ scene: 'home', spot: 'door' }, 1.5, async () => k.emit('door'));
     };
     k.after(5, 'home', hint);
     await k.cut(async () => {
@@ -734,32 +758,22 @@ async function darkNight(k) {
       g.goal('手電筒放在哪？你記得的');
     });
     await k.until('door');
-    await k.cut(async () => {
-      g.goal('');
-      for (const w of ['bro', 'mom', 'dad']) k.follow(w, false);
-      g.lineup('doorRow', ['dad', 'bro', 'qing', 'mom'], [], [0, 0], .78); g.frame('doorRow', .56);
-      await g.beat({ kind: 'roll', n: 4, who: ['dad', 'mom', 'bro', 'qing'], names: ['爸爸', '媽媽', '小宇', '小晴'], title: '門口點名', hint: '點一下，叫一個名字' });
-      g.frame(null); P.at = 'f3'; g.save();
-    });
+    g.goal(''); P.at = 'f3'; g.save();
   }
 
   async function onStairs() {
     const FLOOR = { f3: 'f2', f2: 'f1', f1: 'b1' };
-    let knock = 0;
-    const need = F.food === 'share' || F.bowl || F.dish === 'give' ? 1 : F.dish === 'got' ? 2 : 3;
     k.hush('dad', '扶著牆，一階一階。', '走樓梯最實在。它不會停電。');
     k.hush('mom', '後面的有跟上嗎？有。好。', '踩穩了再換腳。');
     k.hush('bro', '一階，兩階，三階……我數到亂掉了。', '牆壁涼涼的。');
     const knockHim = async () => {
-      g.sfx('knock'); knock++;
-      if (knock === 1 && need > 1) { await say(null, '叩叩叩。沒有回應。他耳朵不好，可能沒聽見。'); return; }
-      if (knock < need) { await say('bro', '阿伯！是我們！對面的！', 'worry'); return; }
+      g.sfx('knock');
       g.onProp('stair', 'door2', null); g.sfx('door');
       g.place('x1', 'stair', 'door2'); k.follow('x1', true); P.x1 = true;
-      await say(null, '半夜三點，他還是先戴好帽子才開門。');
+      await say(null, '門馬上開了。睡前說好的，他鞋子穿好了，連帽子都戴了。');
       goal(); g.save();
     };
-    const goal = () => (P.at === 'f3' && !P.x1 ? g.goal('對面的阿伯沒出來，敲敲他的門', { scene: 'stair', spot: 'door2' }) : g.goal('往下走，到地下室', { scene: 'stair', spot: 'down' }));
+    const goal = () => (P.at === 'f3' && !P.x1 ? g.goal('順路敲一下對面阿伯的門', { scene: 'stair', spot: 'door2' }) : g.goal('往下走，到地下室', { scene: 'stair', spot: 'down' }));
     // 換一層樓：同一個樓梯間，換上那一層的樣子
     const arrive = (f) => {
       g.show('floor', f);
@@ -767,7 +781,7 @@ async function darkNight(k) {
       g.place('qing', 'stair', 'top');
     };
     const down = async () => {
-      if (P.at === 'f3' && !P.x1) { await say('mom', '等等，對面的阿伯還沒出來。'); return; }
+      if (P.at === 'f3' && !P.x1) { await say('mom', '說好的，順手敲一下阿伯的門。'); return; }
       const to = FLOOR[P.at];
       if (to === 'b1') { k.emit('b1'); return; }
       const lost = to === 'f2' && !['putDoor', 'putWater'].includes(put.dino) && !F.dino;
@@ -791,7 +805,7 @@ async function darkNight(k) {
       if (P.at === 'f3' && !P.x1) k.prop('stair', 'door2', knockHim);
       k.prop('stair', 'down', down);
       await g.warp('stair', 'top');
-      if (P.at === 'f3' && !P.x1) await say('dad', '扶著牆，一階一階。先看看對面的阿伯。');
+      if (P.at === 'f3' && !P.x1) await say('dad', '扶著牆，一階一階。順路敲一下阿伯的門。');
       goal();
     });
     await k.until('b1');
@@ -844,37 +858,40 @@ async function marchDay(k) {
   const again = !!F.d6;
   await k.begin('d6', '先住到國小');
   g.time('day'); g.power(true); g.music('home');
-  if (!again) { k.add({ water: -2, food: -2, calm: -12 }, '又過了一天'); F.d6 = { stage: 'pack', join: [], gap: false, drink: false }; }
+  if (!again) { k.add({ water: -2, food: -2, calm: -12 }, '又過了一天'); F.d6 = { stage: 'pack', took: [], join: [], gap: false, drink: false }; }
   const P = F.d6;
+  g.show('myRadio', !P.took.includes('radio')); g.show('myPhoto', !P.took.includes('photo'));
 
   g.place('mom', 'home', 'kitchen'); g.place('dad', 'home', 'table'); g.place('bro', 'home', 'sofa'); g.place('wu', 'home', 'door');
   homeProps(k); g.onProp('home', 'radio', null);   // 收音機今天是要帶走的那一台
 
-  /* 每人帶一樣捨不得的：直接去拿 */
+  /* 出門前把收音機和全家照帶上：直接去拿 */
   const pack = async () => {
-    g.lockDoor('town', '還差一樣。帶一個捨不得的吧。');
+    g.lockDoor('town', '收音機和全家照還沒帶齊。');
     k.hush('mom', '我帶冰箱上那張紙。大家的號碼都在上面。', '門窗關好了。湯鍋太大，它看家。');
     k.hush('dad', '我帶麥克風。它當過兩次手電筒了。', '我先過去佔位子。你們慢慢走。');
-    k.hush('bro', F.dino === 'guard' ? '隊長昨晚都沒有睡。值班辛苦了，今天我抱牠。' : '隊長坐我的背包。牠暈車，我走慢一點。', '一樣就好？那我帶妳。');
+    k.hush('bro', F.dino === 'guard' ? '隊長昨晚都沒有睡。值班辛苦了，今天我抱牠。' : '隊長坐我的背包。牠暈車，我走慢一點。', F.map ? '我們畫的地圖我帶了。膠帶也帶了。' : '還可以再帶一樣？那我帶妳。');
     k.hush('wu', '避難包帶著，門鎖好，跟著現場的人走。', '不急。等全家都好了，再一起走。', '跟著現場的人走就對了。我也是跟著走。');
-    const take = (v, line) => async () => {
-      if (!await ask([{ t: '就帶這個', v: 1 }, { t: '再看看', v: 0 }])) return;
-      F.keep = v; g.sfx('pick');
+    // 兩樣都要帶：斷網要靠收音機，照片是捨不得的。先拿哪一個都可以
+    const KEEP = { radio: ['keepRadio', '還有收音機，也帶上'], photo: ['keepPhoto', '還有全家照，也帶上'] };
+    const left = () => Object.keys(KEEP).filter((w) => !P.took.includes(w));
+    const todo = () => { const l = left(); g.goal(l.length === 2 ? '把收音機和全家照都帶上' : KEEP[l[0]][1], l.map((w) => ({ scene: 'home', spot: KEEP[w][0] })), { count: [P.took.length, 2] }); };
+    const take = (w, line) => async () => {
+      P.took.push(w); g.sfx('pick'); g.show(w === 'radio' ? 'myRadio' : 'myPhoto', false); g.onProp('home', KEEP[w][0], null);
       await say(...line);
-      k.emit('packed');
+      if (left().length) { todo(); g.save(); } else k.emit('packed');
     };
-    k.prop('home', 'keepRadio', take('radio', ['dad', '好，晚上可以放歌。小聲的那種。', 'smile']), () => '帶走收音機？');
-    k.prop('home', 'keepPhoto', take('photo', [null, '照片裡，小宇還沒有門牙。你把它夾在書裡。']), () => '帶走全家照？');
-    if (F.map) k.talk('bro', async () => { await say('bro', '姊，要不要帶我們畫的地圖？四個人手牽手那張。'); await take('map', ['bro', '那我負責拿膠帶。', 'smile'])(); });
+    if (!P.took.includes('radio')) k.prop('home', 'keepRadio', take('radio', ['dad', '好，斷網就靠它聽消息。晚上還可以放歌，小聲的那種。', 'smile']), () => '帶走收音機');
+    if (!P.took.includes('photo')) k.prop('home', 'keepPhoto', take('photo', [null, '照片裡，小宇還沒有門牙。你把它夾在書裡。']), () => '帶走全家照');
     await k.cut(async () => {
       await g.warp('home', 'entry');
       if (!again) {
         await say('wu', '這幾棟要請技師看一看。今天先住國小體育館。');
         k.near('bro', 2, async () => { await say('bro', '是要露營嗎？', 'surprise'); await say('mom', g.res.food < 4 || g.res.water < 3 ? '差不多。包包裡只剩一點，到那邊先登記領東西。' : '差不多。沒有烤肉。', 'smile'); });
       }
-      g.goal('帶一樣捨不得的：收音機，或全家照', ['keepRadio', 'keepPhoto'].map((spot) => ({ scene: 'home', spot })));
+      if (left().length) todo();
     });
-    await k.until('packed');
+    if (left().length) await k.until('packed');
     await k.cut(async () => {
       if (!F.meet) {
         await say('mom', '紙條再加一句。走散了，先去哪裡等？妳來選。');
@@ -944,9 +961,9 @@ async function marchDay(k) {
   const drink = () => { if (!P.drink) k.near({ scene: 'town', spot: 'gapTop' }, 2.2, async () => {
     P.drink = true;
     if (g.res.water >= 6) {
-      F.sip = await ask([{ t: '水壺傳給整隊喝', s: '水少 2，大家都有力氣', v: 'all' }, { t: '先留給陳奶奶和小安', s: '水少 1', v: 'save' }]);
-      if (F.sip === 'all') { await say(null, '水壺從前面傳到後面，又傳回來。還剩一口，沒人敢喝完。'); k.add({ water: -2, calm: 8 }); } else { await say('chen', '我喝一口就好。剩下的，留給小安。', 'smile'); k.add({ water: -1, calm: 2 }); }
-    } else { await say(null, '里長追上來，塞給你一瓶水：「大家分著喝。」'); k.add({ water: 1 }); }
+      F.sip = await ask([{ t: '倒水給整隊喝', s: '水少 2，各自用自己的杯子', v: 'all' }, { t: '先留給陳奶奶和小安', s: '水少 1', v: 'save' }]);
+      if (F.sip === 'all') { await say(null, '有人拿出環保杯，沒帶的就用紙杯。每個人都喝到了。'); k.add({ water: -2, calm: 8 }); } else { await say('chen', '倒我杯子裡，半杯就好。剩下的，倒給小安。', 'smile'); k.add({ water: -1, calm: 2 }); }
+    } else { await say(null, '里長追上來，塞給你一瓶水和一疊紙杯：「倒出來，分著喝。」'); k.add({ water: 1 }); }
     g.save();
   }); };
 
@@ -980,11 +997,13 @@ async function marchDay(k) {
     await g.turn(() => {
       ahead(); g.place('qing', 'town', 'gateFront');
       for (const w of ['bro', 'mom', 'x1', 'yi', 'kai', 'chen']) k.follow(w, false);
-      g.lineup?.('gateFront', ['an', 'yi', 'qing', 'bro', 'chen'], ['guard', 'kai', 'lin', 'mom', 'x1']);
-      g.show('shopTop', false); g.frame('gate', .82, 1.5);
+      g.lineup?.('gateFront', ['an', 'yi', 'qing', 'bro', 'chen'], ['guard', 'kai', 'lin', 'mom', 'x1'], [-1.05, -1.8]);   // 站在校門口的人行道上，不要停在馬路中間
+      g.show('shopTop', false); g.frame('gate', .66, 1.1);
     });
-    await g.wait(3.2);                                // 後面的人還在一個一個走出小路
-    await say('bro', '我們好長喔。', 'surprise');
+    await g.wait(1.2);
+    await say('bro', '姊，我數了兩遍。十個人，一個都沒少。', 'smile');
+    await say('mom', '早上出門的時候，才三個人呢。', 'smile');
+    await say('chen', '走，進去吧。今天每個人都走得很好。', 'smile');
     k.add({ calm: 6 });
   });
   delete F.d6;
@@ -1015,7 +1034,7 @@ async function bedNight(k) {
   const HOUSE = {
     guard: { spot: 'stage', wish: [['guard', '小安要靠牆。還有……我會打呼。一點點。'], ['an', '不是一點點。']], good: '靠牆，又離大家遠。妳很懂我。', bad: '好。我今天盡量用鼻子安靜。', idle: ['我先說，打呼不是故意的。', '小安說我打呼像警報。解除的那種。'] },
     chen: { spot: 'deskFront', wish: [['chen', '我半夜要起來兩次。近一點，好不好？']], good: '廁所就在旁邊。這是頭等艙。', bad: '有點遠。沒關係，我當散步。', idle: ['墊子軟軟的。比我家的床年輕。', '蔥我帶來了。放在枕頭邊。'] },
-    kai: { spot: 'board', wish: [['kai', '我淺眠，一根針掉下來都會醒。還有，哪裡有插座？']], good: '有插座！喇叭也在旁邊！我可以住一輩子。', bad: '沒有插座。那我今天早點睡。', idle: ['我先試躺。嗯，醒著。', '我把充電線借給三個人了。'] },
+    kai: { spot: 'board', wish: [['kai', '我淺眠，一根針掉下來都會醒。還有，我想睡喇叭前面，早上聽廣播。']], good: '喇叭就在前面！早上的消息，我第一個聽到。', bad: '這裡離喇叭有點遠。沒關係，早上再講給我聽。', idle: ['我先試躺。嗯，醒著。', '手機放在門口的充電區。睡覺的時候，不用一直看。'] },
     yi: { spot: 'watch', wish: [['yi', '我想睡看得到門的地方。']], good: '這裡好。門一開，我就看得到。', bad: '嗯……我把頭伸出來，還看得到一點點。', idle: ['我背包朝著門放。上面有字。', '門是關著的。可是沒有鎖。'] },
   };
   const WHO = Object.keys(HOUSE);
@@ -1073,7 +1092,7 @@ async function bedNight(k) {
   const seat = (n) => async () => {
     const old = WHO.find((w) => beds[w] === n);
     if (!lead) {
-      if (!old) await say(null, { 1: '這張在牆角，離大家最遠。', 2: '這張旁邊有插座，還有一個大喇叭。', 3: '這張在正中間。有插座，也看得到門。', 4: '這張離廁所最近，也靠著牆。', 5: '這張看得到大門，靠著牆。' }[n]);
+      if (!old) await say(null, { 1: '這張在牆角，離大家最遠。', 2: '這張在舞台前面，旁邊有一個大喇叭。', 3: '這張在正中間。前面有喇叭，也看得到門。', 4: '這張離廁所最近，也靠著牆。', 5: '這張看得到大門，靠著牆。' }[n]);
       else { await say(null, '墊子上有人了。跟他說說話，可以換位子。'); }
       return;
     }
@@ -1081,9 +1100,9 @@ async function bedNight(k) {
     const w = lead; lead = null; beds[w] = n;
     k.follow(w, false); if (w === 'guard') k.follow('an', false);
     sit(w);
-    const ok = sleepWell({ guard: 0, kai: 9, ...beds })[w], plug = w === 'kai' && !ok && [2, 3].includes(n);
+    const ok = sleepWell({ guard: 0, kai: 9, ...beds })[w], near = w === 'kai' && !ok && [2, 3].includes(n);
     g.sfx(ok ? 'good' : 'pick');
-    await say(w, plug ? '有插座！……等一下，隔壁那位，是不是說他會打呼？' : HOUSE[w][ok ? 'good' : 'bad'], ok ? 'smile' : plug ? 'worry' : 'calm');
+    await say(w, near ? '喇叭在前面！……等一下，隔壁那位，是不是說他會打呼？' : HOUSE[w][ok ? 'good' : 'bad'], ok ? 'smile' : near ? 'worry' : 'calm');
     goal(); g.save();
   };
   const open = () => {
@@ -1129,7 +1148,7 @@ async function bedNight(k) {
       g.place('an', 'gym', `bed${beds.guard}b`, 'lie');
       for (const [w, s] of [['dad', 'a'], ['mom', 'b'], ['bro', 'c']]) g.place(w, 'gym', 'bed0' + s, 'lie');
       g.remove('teacher'); g.place('qing', 'gym', 'bed0d');
-      g.show('wallphoto', F.photo === 'keep' || F.keep !== 'radio');
+      g.show('wallphoto', F.photo === 'keep' ? 'nose' : true);
     });
     g.sfx('snore'); await g.wait(1.4); g.sfx('snore');
     const said = [];
@@ -1142,7 +1161,7 @@ async function bedNight(k) {
     }
     for (const l of said.slice(0, 2)) await say(...l);
     k.add({ calm: F.sleep === 4 ? 12 : 6 });
-    await say(null, F.keep === 'radio' ? '收音機放著很小聲的歌。打呼聲剛好跟著拍子。' : F.keep === 'map' ? '地圖貼在墊子旁邊的牆上。這裡看起來就像房間。' : '照片貼在墊子旁邊的牆上。這裡看起來就像房間。');
+    await say(null, '全家照貼在墊子旁邊，收音機放著很小聲的歌。這裡就像房間。');
     if (F.photo === 'keep') await say(null, '牆上還有那張鼻孔照。有人經過，偷笑了一聲。');
     g.place('yi', 'gym', 'watch', 'sit');
   });
@@ -1173,10 +1192,10 @@ async function frogDay(k) {
   await k.begin('d7', '平常的路封了');
   if (!again) { k.add({ water: -2, food: -2, calm: -8 }, '又過了一天'); F.d7 = { stage: 'fold', extra: 0 }; delete F.trail; }
   const P = F.d7;
-  g.time('day'); g.power(true); g.music('home'); g.show('closed', true); g.show('gap', false); g.show('wallphoto', F.photo === 'keep' || F.keep !== 'radio');
+  g.time('day'); g.power(true); g.music('home'); g.show('closed', true); g.show('gap', false); g.show('wallphoto', F.photo === 'keep' ? 'nose' : true);
   k.door('school', 'gym', '國小體育館');
 
-  g.place('teacher', 'gym', 'desk'); g.place('wu', 'gym', 'board'); g.place('an', 'gym', 'foldA'); g.place('guard', 'gym', 'bed1a', 'sit');
+  g.place('teacher', 'gym', 'desk'); g.place('wu', 'gym', 'board'); g.place('an', 'gym', 'foldA'); g.place('guard', 'gym', 'bed1d', 'sit');
   g.place('chen', 'gym', 'bed4a', 'sit'); g.place('kai', 'gym', 'phone'); g.place('mom', 'gym', 'bed0b', 'sit'); g.place('lin', 'gym', 'stage');
   g.place('bro', 'gym', 'bed0c'); g.place('yi', 'gym', 'watch');
   k.hush('teacher', '名單我唸了三遍。一個字都沒漏。', '路上小心。封起來的地方，繞過去就好。');
@@ -1286,13 +1305,13 @@ async function homecoming(k) {
   const { g, F, say, ask } = k;
   await k.begin('d7n', '傍晚');
   const P = (F.d7n ||= { stage: 'bus' });
-  g.power(true); g.show('closed', true); g.show('gap', false); g.show('fold', true); g.show('wallphoto', F.photo === 'keep' || F.keep !== 'radio');
+  g.power(true); g.show('closed', true); g.show('gap', false); g.show('fold', true); g.show('wallphoto', F.photo === 'keep' ? 'nose' : true);
   k.door('school', 'gym', '國小體育館');
 
   // 長桌：每個人都帶了一樣東西來。正中間靠鏡頭的位子空著，菜才看得到
   const dress = () => {
     g.time('night'); g.crowd('feast'); g.show('table', true); g.show('mats', false); g.show('fold', false); g.show('flower', !!F.plant); g.show('dish', !!F.bring);
-    for (const [w, s] of [['mom', 't1'], ['bro', 't2'], ['yi', 't4'], ['sea', 't5'], ['dad', 'feastDad'], ['an', 'feastAn'], ['guard', 'feastGuard'], ['x1', 'feastBy'], ['lin', 'feastLin'], ['kai', 'phone'], ['wu', 'feastWu'], ['teacher', 'desk']]) g.place(w, 'gym', s);
+    for (const [w, s] of [['mom', 't1'], ['bro', 't2'], ['yi', 't4'], ['sea', 't5'], ['dad', 'feastDad'], ['an', 'feastAn'], ['guard', 'feastGuard'], ['x1', 'feastBy'], ['lin', 'feastLin'], ['kai', 'phone'], ['wu', 'feastWu'], ['teacher', 'feastTeacher']]) g.place(w, 'gym', s);
     g.place('chen', 'gym', 'deskFront', 'wheel');
     for (const w of ['mom', 'dad', 'bro', 'yi', 'sea', 'chen', 'an', 'lin', 'guard', 'x1', 'wu']) g.mood(w, 'smile');
   };
@@ -1357,9 +1376,9 @@ async function homecoming(k) {
   k.hush('mom', '每一家都帶了一樣。湊起來剛好一桌。', '先去跟大家說說話，湯還燙。');
   k.hush('yi', '他真的走過來了。一隻一隻走過來的。', '我今天可以睡很熟。');
   k.hush('sea', '謝謝妳那天幫我把話帶到。只有半句，妳也帶到了。', '我煮的泡麵真的有那麼難吃？');
-  k.hush('chen', ...(F.sip === 'save' ? ['路上那口水，妳留給我和小安。今天換我幫妳盛湯。'] : []), F.chenDinner ? '蔥來了。上次說這次可以吃，這次是真的。' : '我帶了蔥。整條街的麵，都要靠它。', ...(F.chenRadio ? ['收音機剛剛唸出我們這條街的名字，還說了謝謝。'] : []), '妳看，一張桌子坐得下一條街。');
+  k.hush('chen', ...(F.sip === 'save' ? ['路上那半杯水，妳留給我和小安。今天換我幫妳盛湯。'] : []), F.chenDinner ? '蔥來了。上次說這次可以吃，這次是真的。' : '我帶了蔥。整條街的麵，都要靠它。', ...(F.chenRadio ? ['收音機剛剛唸出我們這條街的名字，還說了謝謝。'] : []), '妳看，一張桌子坐得下一條街。');
   k.hush('x1', F.dish === 'give' ? '那天晚上的飯，還是熱的。' : F.bowl ? '妳那碗湯，我記得。' : '人多，吃飯才香。', F.plant ? '花，一起聞。' : '帽子今天可以拿下來了。');
-  k.hush('kai', ...(F.sip === 'all' ? ['水壺傳到我那時，還剩一口。今天我幫大家倒水，倒滿。'] : []), F.food === 'one' || F.food === 'two' ? '我帶了那包麵。它繞了一大圈，今天終於下鍋。' : '我帶了麵。沒有拍照，直接吃。', '我媽在電話裡說，叫我多吃一點。');
+  k.hush('kai', ...(F.sip === 'all' ? ['路上妳幫我倒的那杯水，我記得。今天換我幫大家倒水。'] : []), F.food === 'one' || F.food === 'two' ? '我帶了那包麵。它繞了一大圈，今天終於下鍋。' : '我帶了麵。沒有拍照，直接吃。', '我媽在電話裡說，叫我多吃一點。');
   k.hush('lin', '我把鎮店的鳳梨打開了。過期一年，擺著好看就好。', '二十年第一次，店裡沒有鎮店的了。');
   k.hush('an', F.frog === 'back' ? '這是第一隻青蛙。牠退休了，今天當客人。' : '這是最後一隻青蛙。牠負責看桌子。', '有一隻在站牌睡著了。');
   k.hush('guard', '今天沒有要練警報。今天練吃飯。', '傘有十四把。剛好給大家當筷子架。');
@@ -1370,7 +1389,7 @@ async function homecoming(k) {
   k.talk('bro', async () => {
     if (!await ask([{ t: '坐下來吃飯', v: 1 }, { t: '再去跟大家說說話', v: 0 }])) return;
     // 一家帶一樣：有剩糧就自己挑，沒有就靠小宇
-    if (g.res.food >= 3) { F.bring = await ask([{ t: '我們家帶一鍋熱湯麵', v: 'noodle' }, { t: '我們家帶玉米罐頭', v: 'corn' }, { t: '我們家帶一盤蘋果', v: 'apple' }]); k.add({ food: -2 }); } else { F.bring = 'pudding'; await say('bro', '我們家帶這個！冰箱救出來的最後一顆布丁，一人一口。', 'smile'); }
+    if (g.res.food >= 3) { F.bring = await ask([{ t: '我們家帶一鍋熱湯麵', v: 'noodle' }, { t: '我們家帶玉米罐頭', v: 'corn' }, { t: '我們家帶一盤蘋果', v: 'apple' }]); k.add({ food: -2 }); } else { F.bring = 'pudding'; await say('bro', '我們家帶這個！冰箱救出來的最後一顆布丁，切小塊分。', 'smile'); }
     k.emit('sit');
   });
   g.goal('跟大家說說話，再坐到小宇旁邊', { who: 'bro' });
@@ -1382,18 +1401,22 @@ async function homecoming(k) {
     await say('bro', '姊，那明天呢？');
     F.end = await ask([{ t: '明天再一起想辦法', v: 'think' }, { t: '明天先把青蛙收回來', v: 'frog' }]);
     if (F.end === 'frog') await say('bro', '留一隻在站牌好了。說不定還有人要回來。', 'smile');
-    await say('dad', '明天的事，明天的我們會做。', 'smile');
-    // 外面：國小的窗先亮三下，對面還住著人的那幾棟再回應。暫時疏散的那幾棟一直是暗的
+    else await say('dad', '明天的事，明天的我們會做。', 'smile');
+    // 外面：窗簾都拉上了，整個鎮安安靜靜的
     await g.turn(() => {
       g.cinema(true); g.music('quiet'); g.show('wink', true); g.show('lit', []); g.show('stop', true); g.show('bus', false);
       g.place('qing', 'town', 'gateFront'); g.frame('lightsSchool', 1.15, .4);
     });
-    await g.wait(1); g.show('lit', 'reply');
-    await g.wait(2.3); g.frame('lightsFar', 1.2, 4.6);
+    await g.wait(2.2); g.frame('lightsFar', 1.2, 4.6);
     await g.wait(5);
-    await say(null, '國小的窗先亮了三下。對面的窗，也亮了三下。');
-    await say(null, '這七天，你們就是這樣過的。');
-    await g.wait(1.6);
+    await say(null, '這七天，有人送燈，有人讓位。夜再長，黎明終究會來。');
+    // 天慢慢亮。鏡頭回到校門口，一家人站在一起
+    for (const [w, s] of [['qing', 'reunion'], ['bro', 'seeA'], ['dad', 'seeB'], ['mom', 'seeC']]) { g.place(w, 'town', s); g.mood(w, 'smile'); }
+    g.time('dawn'); g.music('hope'); await g.wait(2.6);
+    g.sfx('coo'); g.frame('gateFront', .8, .6); await g.wait(2.6);
+    await say('bro', '姊，妳看，天亮了！', 'smile');
+    await say(null, '你們做得很好。接下來的每一天，也會有人陪著你們一起走。');
+    await g.wait(1.8);
     delete F.d7n;
     k.clear();
     await finale(g);
@@ -1404,13 +1427,15 @@ async function homecoming(k) {
 export async function finale(g) {
   for (const [day, t] of notes(g.flag)) g.note(t, day);
   await g.ending({
-    title: '第七天，晚上',
+    title: '天亮了',
     lines: [
       '這是假想的故事，不是預測，也不是官方網頁。',
-      '配售站怎麼登記領取、水瓶燈放窗邊、青蛙路標、號碼紙、代領和派人去看，都是故事情節，不是官方規定。實際請依政府公布的方式。',
+      '配售站怎麼登記領取、送水瓶燈、青蛙路標、號碼紙、代領和派人去看，都是故事情節，不是官方規定。實際請依政府公布的方式。',
       '遊戲裡會在地下室走動。真的遇到時，請一直保持避難姿勢，聽到解除聲才起身。',
+      '警報響了，先進地下室或防空避難處；來不及，就進最近的房子，離窗戶遠一點，和外面隔兩道牆。在外面就趴低、抱頭、背對聲音。',
+      '沒看過的掉落物不要碰，離開後打 110。晚上燈光要不要管制，依政府當時的公告。',
       '遊戲中縮短了警報聲。真正的防空警報：15 秒長鳴一聲，再兩聲 5 秒短鳴，每聲間隔 5 秒，共重複 3 次。解除是連續長鳴 90 秒。',
-      '內容參考國防部《臺灣全民安全指引》：https://prepare.mnd.gov.tw/',
+      '內容參考國防部《臺灣全民安全指引》：https://prepare.mnd.gov.tw/ ，以及內政部《防空避難指引》。',
       '避難處所地圖：https://adr.npa.gov.tw/map',
     ],
   });
@@ -1424,8 +1449,8 @@ function notes(F) {
   const lit = (F.lit || []).map((w) => WINDOW[w][1]);
   add(3,
     F.ama === 'call' ? '在河邊找到四格訊號，讓阿嬤聽見了你的聲音。' : '在河邊找到四格訊號，傳給阿嬤一句話。',
-    lit.length ? `${cnt(lit.length)}支水瓶燈，放在${lit.join('、')}的窗邊。` : '',
-    '全鎮的窗戶亮了三下，互相說晚安。');
+    lit.length ? `${cnt(lit.length)}支水瓶燈，送到${lit.join('、')}的屋裡。` : '',
+    '沒分到燈的那幾家，鄰居也分了過去。');
   add(4,
     { park: '推了一次輪椅，才認得公園那條平的石板路。', scoot: '找人移開兩台機車。那條路，以後都不用繞了。', lift: '差十公分的門口，三個人把輪椅抬了上來。' }[F.route] || '推了一次輪椅，才知道十公分有多高。',
     { me: '你和凱哥去路口看過了：沒有米，只有一隻鴿子。', wu: '先請里長用廣播問，一句話就知道路口沒有米。' }[F.scout] || '請凱哥去看就夠了，不用全部的人一起跑。',
@@ -1437,7 +1462,7 @@ function notes(F) {
   add(6,
     '一條街的人，走成一條隊伍。',
     F.sleep === 4 ? '四戶人家的床位都排對了，全館一覺到天亮。' : F.beds && NEXT(F.beds.guard, F.beds.kai) ? '凱哥睡在阿昌伯旁邊，終於知道什麼叫一點點。' : '幫四戶人家找到睡覺的地方。',
-    F.plant ? '幫阿伯抱了一段路的花，後來擺在他的位子前面。' : { radio: '收音機跟著你搬家，晚上放著很小聲的歌。', photo: '全家的照片貼在牆上，體育館就像房間。', map: '小宇的地圖貼在牆上，體育館就像房間。' }[F.keep]);
+    F.plant ? '幫阿伯抱了一段路的花，後來擺在他的位子前面。' : '收音機和全家照都帶來了，體育館就像房間。');
   add(7,
     `${cnt((F.trail?.length || 6) + 1)}隻青蛙，帶一車人走回來。`,
     '小怡的爸爸說「我會到」，然後就到了。',

@@ -120,7 +120,10 @@ function start() {
     sync(n, 0);
   }
   function sync(n, dt) {
-    n.g.position.set(n.x, 0, n.z); n.g.rotation.y = n.ry;
+    // 腳踩在最上面那一層：門口平台、站牌、軟墊。躺著、坐椅子、趴著的高度另外算好了
+    const y = !n.scene || n.mode === 'lie' || n.mode === 'seat' || n.mode === 'prone' ? 0 : world.scenes[n.scene].floor(n.x, n.z);
+    n.y = dt ? (n.y || 0) + (y - (n.y || 0)) * (1 - Math.exp(-dt * 16)) : y;
+    n.g.position.set(n.x, n.y, n.z); n.g.rotation.y = n.ry;
     if (n.pop < 1 || n.gone) { // 像立體書一樣站起來、收下去
       n.pop = clamp(n.pop + (n.gone ? -dt * 4 : dt * 2.8), 0, 1);
       const k = n.gone ? n.pop : 1 - Math.cos(n.pop * Math.PI * 1.5) * (1 - n.pop) ** 1.2;
@@ -140,7 +143,7 @@ function start() {
     }
     return { x, z };
   }
-  const seated = (m) => m === 'sit' || m === 'crouch' || m === 'seat' || m === 'wheel' || m === 'lie' || m === 'cover', fixed = (m) => seated(m) || m === 'hug' || m === 'kneel' || m === 'peer';
+  const seated = (m) => m === 'sit' || m === 'crouch' || m === 'seat' || m === 'wheel' || m === 'lie' || m === 'cover' || m === 'prone', fixed = (m) => seated(m) || m === 'hug' || m === 'kneel' || m === 'peer';
   const pose = (n, mode, stool = true) => { n.mode = mode; n.stool = stool; n.a.setMode(mode, { stool, lamp: !!n.lamp }); };
 
   function step(n, dt) {   // 沿路徑走一格；回傳有沒有在動
@@ -174,7 +177,11 @@ function start() {
   const people = (skip) => [...actors.values()].filter((n) => n.scene === S.cur && !n.gone && n !== skip && !withMe(n.id)).map((n) => ({ x: n.x, z: n.z, r: 0.62 })).concat(crowd.bodies(S.cur));
   function halt() { if (S.push) S.push.to = null; hero.path = []; intent = null; hold = null; keys.clear(); marker.visible = false; }
   function walkTo(x, z, then, skip) {
-    if (S.push) { S.push.to = { x, z }; S.push.stuck = 0; intent = then || null; return S.push.to; }
+    if (S.push) {
+      const P = S.push, l = bumpFirst(x, z) ? [{ x, z }] : wheelPath(x, z);
+      P.path = l; P.to = l.length ? P.path.shift() : null; P.stuck = 0; intent = then || null;
+      return P.path.length ? P.path[P.path.length - 1] : P.to || P.c;
+    }
     const p = navs[S.cur].path(hero.x, hero.z, x, z, people(skip));
     let l = 0, a = hero;
     for (const q of p) { l += dist(a, q); a = q; }
@@ -197,9 +204,10 @@ function start() {
     }
     return best || navs[S.cur].reach(hero.x, hero.z, n.x, n.z);
   }
+  const someone = (id) => actors.get(id) || crowd.talker(id);   // 有名字的人，或肯說句話的鄰居
   function go(it) {   // 點到人、東西、門
     if (S.lock || !it) return;
-    if (it.kind === 'npc') { const n = actors.get(it.id); n.path = []; n.rest = 6; const p = beside(n); walkTo(p.x, p.z, it, n); }
+    if (it.kind === 'npc') { const n = someone(it.id); if (!n) return; n.path = []; n.rest = 6; const p = beside(n); walkTo(p.x, p.z, it, n); }
     else { const o = it.ref; walkTo(o.x, o.z, it); }
     if (!hero.path.length && !S.push) arrive();
   }
@@ -217,15 +225,16 @@ function start() {
     const it = intent; intent = null; marker.visible = false;
     if (!it) return;
     // 隔著繩子、路緣或矮欄點過來的：人沒有真的走到，就不算
-    const o = it.kind === 'npc' ? actors.get(it.id) : it.ref, me = S.push ? S.push.c : hero, at = it.kind === 'npc' && o?.from ? o.from : o;
+    const o = it.kind === 'npc' ? someone(it.id) : it.ref, me = S.push ? S.push.c : hero, at = it.kind === 'npc' && o?.from ? o.from : o;
     if (at && dist(me, at) > (it.kind === 'npc' ? 3.4 : 1.7)) { S.push || ui.toast('這裡過不去，換條路走走看。'); return; }
     if (it.kind === 'npc') {
-      const n = actors.get(it.id);
+      const n = someone(it.id);
       if (!n || n.scene !== S.cur) return;
       S.talkTo = n;
       return guarded(async () => {
         const fn = onTalk.get(it.id);
         if (fn) return fn();
+        if (it.extra) return g.say(null, n.chat);
         const q = idle.get(it.id);
         if (q && q.lines.length) { const t = q.lines[q.i++ % q.lines.length]; return g.say(it.id, t); }
         return g.say(null, `${CAST[it.id].name}朝你點點頭。`);
@@ -262,7 +271,7 @@ function start() {
       await dark(true);
       enter(d.to, d.toSpot);
       await dark(false);
-      if (S.alarm && (d.to === S.alarm.scene || d.to === 'school')) return endAlarm(d.to);
+      if (S.alarm && S.alarm.scenes.includes(d.to)) return endAlarm(d.to);
       const fn = onEnter.get(d.to);
       if (fn) await fn();
     });
@@ -279,7 +288,7 @@ function start() {
     if (S.push) { const d = p.ry; S.push.a = d; S.push.to = null; const f = { x: q.x + Math.sin(d) * .8, z: q.z + Math.cos(d) * .8 }; S.push.c = s.walk(f.x, f.z) ? f : { x: q.x, z: q.z }; pose(hero, 'push'); wheelOn(actors.get(S.push.who)); }
     for (const w of follow) join(actors.get(w));
     if (pushing()) moveOther(actors.get('mom'), 1);
-    if (S.carry) pose(hero, 'carry');
+    if (S.carry) pose(hero, 'carry'); if (S.cart) pose(hero, 'push');
     cam.snap = true;
   }
   // 樓梯間很小：跟著的人站在固定的一排，不會擠成一團或站上欄杆
@@ -299,6 +308,16 @@ function start() {
   const ROLL = 2.1, BACK = .8;
   function wheelOn(n) { if (!n || !S.push) return; const P = S.push; n.path = []; if (n.mode !== 'wheel') pose(n, 'wheel'); put(n, S.cur, P.c.x, P.c.z, P.a); behind(); }
   const rolls = (x, z) => { const s = sc(); return S.cur === 'town' ? s.wheelWalk(x, z) : s.walk(x, z); };
+  // 點哪裡就自己繞平的路過去；只有第一次撞上路緣要讓她親自碰到
+  let wnet = null, wkey = '';
+  const wheelNet = () => { const s = world.scenes.town, k = JSON.stringify(g.flag.route || ''); if (!wnet || wkey !== k) { wkey = k; wnet = createNav({ size: s.size, walk: s.wheelWalk }, .25); } return wnet; };
+  const wheelPath = (x, z) => (S.cur === 'town' ? wheelNet() : navs[S.cur]).path(S.push.c.x, S.push.c.z, x, z);
+  function bumpFirst(x, z) {
+    const P = S.push; if (S.cur !== 'town' || P.next.curb) return false;
+    const l = Math.hypot(x - P.c.x, z - P.c.z), n = Math.ceil(l / .1);
+    for (let i = 1; i <= n; i++) { const X = P.c.x + (x - P.c.x) * i / n, Z = P.c.z + (z - P.c.z) * i / n; if (!rolls(X, Z)) return sc().bumpAt(X, Z) === 'curb'; }
+    return false;
+  }
   function behind() {
     const P = S.push, s = sc(); let k = BACK;
     while (k > .45 && !s.walk(P.c.x - Math.sin(P.a) * k, P.c.z - Math.cos(P.a) * k)) k -= .07;
@@ -307,7 +326,7 @@ function start() {
   function roll(dt) {
     const P = S.push; let vx = 0, vz = 0, l = 0;
     if (S.lock) P.to = null;
-    if (!S.lock && keys.size) { for (const k of keys) { vx += KEYS[k][0]; vz += KEYS[k][1]; } l = Math.hypot(vx, vz); P.to = null; } else if (P.to) { vx = P.to.x - P.c.x; vz = P.to.z - P.c.z; l = Math.hypot(vx, vz); if (l < .08) { done(); return false; } }
+    if (!S.lock && keys.size) { for (const k of keys) { vx += KEYS[k][0]; vz += KEYS[k][1]; } l = Math.hypot(vx, vz); P.to = null; } else if (P.to) { vx = P.to.x - P.c.x; vz = P.to.z - P.c.z; l = Math.hypot(vx, vz); if (l < .08) { if (P.path?.length) { P.to = P.path.shift(); return true; } done(); return false; } }
     if (!l) return false;
     vx /= l; vz /= l;
     P.a = turn(P.a, Math.atan2(vx, vz), 1 - Math.exp(-dt * 7));
@@ -336,7 +355,10 @@ function start() {
       for (const side of [P.side || 1, -(P.side || 1)]) for (const t of [.4, .8, 1.2]) { const x = P.c.x + Math.sin(b + t * side) * d, z = P.c.z + Math.cos(b + t * side) * d; if (rolls(x, z)) { P.c.x = x; P.c.z = z; P.side = side; went += d; return true; } }
       return false;
     }
-    function done() { P.to = null; P.stuck = 0; if (!hold) arrive(); }
+    function done() { P.to = null; P.path = null; P.stuck = 0; if (hold) return;
+      const aim = !intent && targetSpot()?.key, d = aim && sc().doors.find((q) => aim === 'door' + q.id && dist(P.c, q) < 1.2);   // 推到目的地門口停下來，就直接進去
+      if (d) throughDoor(d); else arrive();
+    }
   }
 
   /* ---------------------------------------------------------------- 給劇本的 g */
@@ -373,7 +395,7 @@ function start() {
         const p = ui.chapter(title, sub, id); nears.clear();
         await sleep(300);
         S.dark = true; ui.fade(true);
-        crowd.set(null); world.setStock(!/^d[2-7]/.test(id)); world.setAlarm(false); S.shot = null; S.keep = false; S.carry = false; S.embrace = false; hero.mood = null; if (hero.mode !== 'idle') pose(hero, 'idle'); world.set('bus', false); world.set('wheel', false); world.setTrail(id === 'd7n' ? path7() : [], null); world.setTV(id === 'p0' ? 'news' : 'snow');
+        crowd.set(null); world.setStock(!/^d[2-7]/.test(id)); world.setAlarm(false); S.shot = null; S.keep = false; S.carry = false; S.cart = false; hero.a.setCart(false); S.embrace = false; hero.mood = null; if (hero.mode !== 'idle') pose(hero, 'idle'); world.set('bus', false); world.set('wheel', false); world.setTrail(id === 'd7n' ? path7() : [], null); world.setTV(id === 'p0' ? 'news' : 'snow');
         if (id !== 'p0') save(id);
         if (/^d[1-7]$/.test(id) && !g.flag[id]) keepDay(id);
         await p;
@@ -490,6 +512,15 @@ function start() {
     tag(id) { crowd.tag(id); },
     // 只換姿勢，不換位置
     pose(who, mode, ry) { const n = who === 'qing' ? hero : actors.get(who); if (n && n.scene) { pose(n, mode); n.look = ry ?? null; } },
+    // 就地趴下：找最近一塊不在馬路上的空地，並排趴好，誰都不疊在誰身上
+    ground(ids) {
+      const s = sc(), gap = 1.15, at = (i) => (i - (ids.length - 1) / 2) * gap;
+      const ok = (x, z) => ids.every((_, i) => [-1, -.5, 0, .5, 1].every((d) => [-.4, 0, .4].every((e) => { const X = x + d, Z = z + at(i) + e; return s.walk(X, Z) && !road(X, Z); })));
+      let p = { x: hero.x, z: hero.z };
+      find: for (let R = 0; R < 12; R += .4) for (let i = 0; i < 24; i++) { const t = i * Math.PI / 12, x = hero.x + Math.cos(t) * R, z = hero.z + Math.sin(t) * R; if (ok(x, z)) { p = { x, z }; break find; } if (!R) break; }
+      ids.forEach((id, i) => { const n = id === 'qing' ? hero : actors.get(id); if (!n) return; put(n, S.cur, p.x - .6, p.z + at(i), Math.PI / 2); pose(n, 'prone'); n.look = n.ry; n.a.snap(); });
+      S.shot = { x: p.x, z: p.z, k: .55, up: 0 }; S.keep = true; cam.snap = true;
+    },
     // 演出時先收掉左上的數字
     cinema(on) { ui.cinema(on); },
     // 接下來一直是這個表情，換場或換章才還原
@@ -505,6 +536,8 @@ function start() {
     },
     // 幫誰抱著東西走路；null 放下
     carry(from) { const n = actors.get(from); if (n) pose(n, 'idle'); S.carry = !!from; pose(hero, from ? 'carry' : 'idle'); },
+    // 推著空輪椅走
+    cart(on) { S.cart = !!on; hero.a.setCart(S.cart); pose(hero, on ? 'push' : 'idle'); },
     hand(level) { S.hand = level | 0; },
     siren(kind) { audio.siren(kind); },
     push(who, on, o = {}) {
@@ -547,10 +580,10 @@ function start() {
       const crew = o.who?.map((w) => (w === 'qing' ? hero : actors.get(w)));
       const lamp = (list, level) => { S.handAt = { x: Math.max(S.cur === 'stair' ? -1.7 : -9, list.reduce((a, n) => a + n.x, 0) / list.length), z: list.reduce((a, n) => a + n.z, 0) / list.length + .3, ry: 0, level }; };
       if (crew) { halt(); lamp(crew, 0); }
-      const call = (i) => { const n = crew[i - 1]; lamp(i < crew.length ? [n] : crew, i < crew.length ? 2 : 3); if (n.mode !== 'cover') n.a.setMood('smile'); n.a.setTalking(true); setTimeout(() => n.a.setTalking(false), 450); };
+      const call = (i) => { const n = crew[i - 1]; lamp(i < crew.length ? [n] : crew, i < crew.length ? 2 : 3); if (n.mode !== 'cover' && n.mode !== 'prone') n.a.setMood('smile'); n.a.setTalking(true); setTimeout(() => n.a.setTalking(false), 450); };
       // 名牌立在頭上；會蓋到後面那個人的臉，就改放腳邊
-      const top = (n) => screen(n.x, (seated(n.mode) || n.mode === 'cover' ? n.a.height * .62 : n.a.height) + .1, n.z);
-      const head = crew && ((i) => { const n = crew[i], p = top(n), low = crew.some((m) => { const q = m !== n && top(m); return q && m.z < n.z - .2 && Math.abs(q.x - p.x) < 30 && Math.abs(q.y - p.y) < 60; }); return { x: p.x, y: p.y, foot: screen(n.x, 0, n.z + .35).y, low }; });
+      const top = (n) => n.mode === 'prone' ? screen(n.x - 1.4, 0, n.z + .25) : screen(n.x, (seated(n.mode) || n.mode === 'cover' ? n.a.height * .62 : n.a.height) + .1, n.z);
+      const head = crew && ((i) => { const n = crew[i], p = top(n), low = n.mode !== 'prone' && crew.some((m) => { const q = m !== n && top(m); return q && m.z < n.z - .2 && Math.abs(q.x - p.x) < 30 && Math.abs(q.y - p.y) < 60; }); return { x: p.x, y: p.y, foot: screen(n.x, 0, n.z + .35).y, low }; });
       if (!crew) { halt(); beats.start(o.kind, o); }
       try { await ui.beat({ ...o, head, tap: (i) => { audio.sfx(crew ? 'note' : 'tap'); if (crew) call(i); else beats.tap(i); }, done: () => audio.sfx('good') }); } finally { S.beat = null; if (crew) S.handAt = null; else beats.stop(); S.lock--; }
     },
@@ -559,10 +592,10 @@ function start() {
     far(spot) { const p = sc().spots[spot]; let l = 0, a = hero; for (const q of navs[S.cur].path(hero.x, hero.z, p.x, p.z)) { l += dist(a, q); a = q; } return l; },
     note(text, day) { notes.push({ day: day ?? (+S.chapter?.[1] || 0), text }); },
     // hint：{ at, fn } 過了 at 秒還沒進門，就有人出聲指路
-    alarm({ seconds, scene: to, hint }) {
+    alarm({ seconds, scenes, hint }) {   // scenes：走進哪幾棟算躲好了
       audio.siren('alarm'); world.setAlarm(true);
       ui.timer(seconds, seconds); ui.hurry(0);
-      return new Promise((done) => { S.alarm = { left: seconds, total: seconds, scene: to, hint, done }; });
+      return new Promise((done) => { S.alarm = { left: seconds, total: seconds, scenes, hint, done }; });
     },
     allClear() { audio.siren('clear'); },
     sfx: (n, o) => audio.sfx(n, o), music: (n) => audio.music(n),
@@ -595,10 +628,10 @@ function start() {
     if (G.at > .4) { S.signal = null; audio.sfx('good'); setTimeout(() => ui.signal(null), 900); G.done(4); }
   }
   const lastFrog = () => { const T = S.trail; return T.list[T.list.length - 1] || T.from; };
-  // 兩點之間有沒有房子擋著：長椅、路燈這種矮小的不算
+  // 兩點之間有沒有房子或大車擋著：配電箱、花圃、拒馬、長椅都看得過去；只擦過牆角也算看得到
   function sees(a, b) {
     const s = world.scenes.town, l = dist(a, b), n = Math.max(1, Math.ceil(l / .1)); let run = 0;
-    for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; run = s.walk(x, z) ? 0 : run + l / n; if (run > 1.5) return false; }
+    for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; run = s.tall(x, z) ? run + l / n : 0; if (run > .6) return false; }
     return true;
   }
   function drawTrail() { const T = S.trail, p = lastFrog(); world.setTrail(T.list, { x: p.x, z: p.z, r: T.max }); }
@@ -726,21 +759,31 @@ function start() {
   marker.rotation.x = -Math.PI / 2; marker.visible = false; marker.renderOrder = 3; scene.add(marker);
   // 目標光圈：貼在地上，會被房子和人擋住
   // 地上的光圈：好幾個目標可以一起亮
-  const RM = (o) => new THREE.MeshBasicMaterial({ color: '#ffe09a', transparent: true, depthWrite: false, opacity: o });
-  const discG = new THREE.CircleGeometry(.95, 28), waveG = new THREE.RingGeometry(.86, 1, 32), discM = RM(.32), waveM = [RM(.9), RM(.9)];
+  const RM = (o, c = '#ffa42b') => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, opacity: o });
+  const discG = new THREE.CircleGeometry(.95, 28), waveG = new THREE.RingGeometry(.86, 1, 32), discM = RM(.42, '#ffc95c'), edgeM = RM(.95), waveM = [RM(.9), RM(.9)];
   const rings = Array.from({ length: 6 }, () => {
     const ring = new THREE.Group(); ring.visible = false; scene.add(ring);
     ring.waves = waveM.map((m) => new THREE.Mesh(waveG, m));
-    for (const m of [new THREE.Mesh(discG, discM), ...ring.waves]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ring.add(m); }
+    for (const m of [new THREE.Mesh(discG, discM), new THREE.Mesh(waveG, edgeM), ...ring.waves]) { m.rotation.x = -Math.PI / 2; m.renderOrder = 2; ring.add(m); }
     return ring;
   });
+  // 光圈要貼在那個位置最上面的地面：門口平台、台階、地墊都比馬路高，不然整圈會被蓋住
+  const down = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), tops = new Map();
+  function topAt(w) {
+    if (w.key?.startsWith('npc')) return 0;
+    const id = `${S.cur}/${w.x.toFixed(1)},${w.z.toFixed(1)}`; if (tops.has(id)) return tops.get(id);
+    const solid = []; sc().group.traverseVisible((o) => { if (o.isMesh) solid.push(o); });
+    let y = 0; down.far = .4;
+    for (const [dx, dz] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, .9], [.8, .4], [-.8, .4]]) { V.set(w.x + dx, .3, w.z + dz); down.set(V, DOWN); for (const q of down.intersectObjects(solid, false)) if (q.point.y < .22) y = Math.max(y, q.point.y); }
+    tops.set(id, y); return y;
+  }
   function glow(list) {
     const ts = [0, 1].map((i) => (still.matches ? .7 : (S.t * .5 + i * .5) % 1));
     waveM.forEach((m, i) => { m.opacity = Math.sin(ts[i] * Math.PI) * .95; });
     rings.forEach((ring, n) => {
       const w = list[n]; ring.visible = !!w; if (!w) return;
-      ring.position.set(w.x, 0.03, w.z);
-      ring.waves.forEach((m, i) => { m.scale.setScalar(.35 + ts[i] * .8); m.visible = !(still.matches && i); });
+      ring.position.set(w.x, topAt(w) + .03, w.z); ring.scale.setScalar(w.key?.startsWith('door') ? 1.25 : 1);
+      ring.waves.forEach((m, i) => { m.scale.setScalar(.3 + ts[i] * .7); m.visible = !(still.matches && i); });
     });
   }
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), P2 = new THREE.Vector2();
@@ -760,28 +803,39 @@ function start() {
   function items() {
     const s = sc(), out = [];
     for (const n of actors.values()) if (n.scene === S.cur && !n.gone && CAST[n.id]?.name && S.push?.who !== n.id) out.push({ kind: 'npc', id: n.id, name: CAST[n.id].name, x: n.x, z: n.z, y: n.mode === 'lie' ? .25 : n.a.height * 0.55, top: n.mode === 'lie' ? .45 : seated(n.mode) ? n.a.height * 0.8 : n.a.height, n });
+    if (!S.push && !S.trail) for (const c of crowd.list) { const n = c.scene === S.cur && !actors.get(c.id)?.scene && crowd.talker(c.id); if (n) out.push({ kind: 'npc', id: n.id, extra: true, name: '鄰居', x: n.x, z: n.z, y: n.a.height * .55, top: seated(n.mode) ? n.a.height * .8 : n.a.height, n }); }   // 沒有名牌，點了會回一句
     for (const o of s.doors) out.push({ kind: 'door', id: o.id, name: o.label, x: o.object.position.x, z: o.object.position.z, y: Math.min(1.2, o.object.position.y), top: S.cur === 'town' ? (o.id === 'home' ? 2.3 : 1.55) : o.object.position.z > 0 ? 0.15 : 1.9, sign: S.cur === 'town' && o.id !== 'home', tag: o.tag, ref: o });
-    for (const o of s.props) if (onProp.has(S.cur + '/' + o.id)) out.push({ kind: 'prop', id: o.id, name: laid(o) || stepName(o.id) || (o.id.startsWith('lamp') && o.id !== 'lampmake' && canStep(o.id) ? '把燈放在' : '') + o.label, hot: canStep(o.id), x: o.object.position.x, z: o.object.position.z, y: o.object.position.y, top: o.object.position.y + 0.55, ref: o });
+    for (const o of s.props) if (onProp.has(S.cur + '/' + o.id)) out.push({ kind: 'prop', id: o.id, name: laid(o) || stepName(o.id) || (/^lamp[A-Z]/.test(o.id) && canStep(o.id) ? '把燈送到' : '') + o.label, hot: canStep(o.id), x: o.object.position.x, z: o.object.position.z, y: o.object.position.y, top: o.object.position.y + 0.55, ref: o });
     return out;
   }
   // 沒正事的人剛好站在光圈上：點他就算點那個目標，不要變成閒聊
+  function onAim(it) {
+    const all = lights(), lit = all.find((q) => !q.key?.startsWith('npc') && !q.key?.startsWith('door') && dist(it, q) < 1.1);
+    return !lit || all.some((q) => q.key === 'npc' + it.id) ? null : lit;
+  }
   function pick(x, y) {
     const it = pickRaw(x, y); if (it?.kind !== 'npc' || onTalk.has(it.id) || S.push) return it;
-    const all = lights(), lit = all.find((q) => !q.key?.startsWith('npc') && !q.key?.startsWith('door') && dist(it, q) < 1.1); if (!lit || all.some((q) => q.key === 'npc' + it.id)) return it;
+    const lit = onAim(it); if (!lit) return it;
     return lit.key ? items().find((i) => i.kind + i.id === lit.key) || it : null;   // 光圈畫在地上的，就是走過去
   }
   function pickRaw(x, y) {
     const aims = new Set(lights().map((q) => q.key)), busy = (id) => onTalk.has(id) || aims.has('npc' + id);
     const list = items().filter((i) => !(S.push && i.kind === 'npc' && !busy(i.id)));   // 推輪椅的時候，路人不擋路
     // 現在要找的人，身體比別人的名牌優先
-    for (const it of list) if (it.kind === 'npc' && aims.has('npc' + it.id)) { const a = screen(it.x, 0, it.z), b = screen(it.x, it.top, it.z), h = Math.max(20, a.y - b.y), t = clamp((a.y - y) / h, 0, 1); if (y > b.y - 4 && y < a.y + 4 && Math.abs(x - (a.x + (b.x - a.x) * t)) < h * .2 + 6) return it; }
+    let aimed = null, ad = 1;
+    for (const it of list) if (it.kind === 'npc' && aims.has('npc' + it.id)) { const a = screen(it.x, 0, it.z), b = screen(it.x, it.top, it.z), h = Math.max(20, a.y - b.y), t = clamp((a.y - y) / h, 0, 1), q = Math.abs(x - (a.x + (b.x - a.x) * t)) / (h * .2 + 6); if (y > b.y - 4 && y < a.y + 4 && q < ad) { ad = q; aimed = it; } }
+    if (aimed) return aimed;   // 兩個人站得近時，點在誰身上比較正就是誰
     for (const t of tags) if (Math.abs(x - t.x) < t.w / 2 + 4 && y > t.y - 30 && y < t.y + 4) { const it = list.find((i) => i.kind + i.id === t.key); if (it) return it; }
+    // 正好點在身體上：前後重疊時，算站在前面、看得到的那一個
+    let front = null;
+    for (const it of list) if (it.kind === 'npc' && !follow.includes(it.id) && (!front || it.z > front.z)) { const a = screen(it.x, 0, it.z), b = screen(it.x, it.top, it.z), h = Math.max(20, a.y - b.y), t = clamp((a.y - y) / h, 0, 1); if (Math.hypot(x - (a.x + (b.x - a.x) * t), y - (a.y + (b.y - a.y) * t)) < h * .19) front = it; }
+    if (front && list.some((i) => i !== front && i.kind === 'npc' && dist(i, front) < 1.6)) return front;
     let best = null, bd = 1;
     for (const it of list) {
       if (it.kind !== 'npc' || follow.includes(it.id)) continue;
-      const a = screen(it.x, 0, it.z), b = screen(it.x, it.top + (it.n.mark.visible ? .55 : 0), it.z), h = Math.max(20, a.y - b.y);   // 頭上的對話泡泡也算
+      const a = screen(it.x, 0, it.z), b = screen(it.x, it.top + (it.n.mark?.visible ? .55 : 0), it.z), h = Math.max(20, a.y - b.y);   // 頭上的對話泡泡也算
       const t = clamp((a.y - y) / h, 0, 1), cx = a.x + (b.x - a.x) * t, cy = a.y + (b.y - a.y) * t;
-      const d = Math.hypot(x - cx, y - cy) / (h * 0.24 + (busy(it.id) ? 32 : 24));   // 有話要說的人好按；路人小一點，旁邊的地面還是地面
+      const d = Math.hypot(x - cx, y - cy) / (h * 0.24 + (busy(it.id) ? 32 : it.extra ? 10 : 24));   // 有話要說的人好按；路人小一點，旁邊的地面還是地面
       if (d < bd) { bd = d; best = it; }
     }
     cast(x, y);
@@ -895,6 +949,7 @@ function start() {
       moving = step(n, dt);
       if (!moving && n.want != null) n.ry = turn(n.ry, n.want, 1 - Math.exp(-dt * 12));
     } else if (fi >= 0 && n.path.length && n.path[0] === n.slow) moving = step(n, dt);
+    else if (n.mode === 'prone') n.path = [];
     else if (fi >= 0 && S.cur === 'stair') {
       const q = standAt(n); if (dist(n, q) > .1 && !n.path.length) { n.speed = 1.9; n.path = navs.stair.path(n.x, n.z, q.x, q.z); if (!n.path.length) n.path = [q]; }
       moving = step(n, dt); if (!moving) n.ry = turn(n.ry, half(n, hero), 1 - Math.exp(-dt * 5));
@@ -944,7 +999,7 @@ function start() {
       for (const it of items()) {
         if (it.kind === 'npc' && follow.includes(it.id)) continue;
         const d = dist(hero, it.ref && dim() ? it.ref : it), aimed = litKey.has(it.kind + it.id), first = want?.key === it.kind + it.id;
-        if (it.sign) continue;   // 這幾棟自己有大招牌，不重複寫
+        if (it.sign || it.extra) continue;   // 這幾棟自己有大招牌，不重複寫
         const lim = dim() ? 1.8 : S.hand && !S.power ? (it.kind === 'prop' ? 4.2 : 5) : it.kind === 'npc' ? 12 : it.kind === 'door' ? (S.alarm ? 0 : S.cur === 'town' ? 8 : 9) : 4.2;
         if (d < lim || aimed) L.push([it, d - (it.kind === 'npc' ? 4 : 0) - (first ? 40 : aimed ? 20 : 0)]);
       }
@@ -1134,7 +1189,7 @@ function start() {
       for (const n of actors.values()) if (n.scene) drop(n);
       follow.length = 0; crowd.set(null); ui.hurry(null); world.setAlarm(false); for (const m of [onTalk, idle, onProp, stepOn, onEnter, locks, pending, nears]) m.clear();
       fired.clear(); notes.length = 0; S.alarm = null; g.signal(null); g.siren(null); g.doorTo('school', null); g.action(null);
-      Object.assign(S, { push: null, trail: null, hand: 0, handAt: null, blackout: false, carry: false, put: null }); world.setTrail([], null); pose(hero, 'idle');
+      Object.assign(S, { push: null, trail: null, hand: 0, handAt: null, blackout: false, carry: false, cart: false, put: null }); hero.a.setCart(false); world.setTrail([], null); pose(hero, 'idle');
       let from = 'p0';
       for (const k of Object.keys(g.flag)) delete g.flag[k];
       if (pickd === 'continue' && o) { from = o.id; Object.assign(g.flag, o.flag); Object.assign(g.res, o.res); }
@@ -1152,16 +1207,17 @@ function start() {
 
   // 給自動測試看的唯讀資訊，不影響遊戲。網址帶 #debug 才有
   if (location.hash !== '#debug') return;
-  let wnet = null, wkey = '';
-  const wheelNet = () => { const s = world.scenes.town, k = JSON.stringify(g.flag.route || ''); if (!wnet || wkey !== k) { wkey = k; wnet = createNav({ size: s.size, walk: s.wheelWalk }, .25); } return wnet; };
   window.__game = {
     get state() {
       return { ready: !!S.ready, scene: S.cur, lock: S.lock, free: !!free(), dark: S.dark, chapter: S.chapter, goal: S.goal, target: S.target, phase: S.phase, power: S.power, alarm: S.alarm && S.alarm.left, over: S.over, beat: S.beat || null, hug: !!(S.hugging && S.lock && S.hugging.every((n) => n.mode === 'hug' || n.mode === 'kneel')),
         hero: hero && { x: hero.x, z: hero.z, moving: hero.path.length > 0 || !!S.push?.to },
-        push: S.push ? S.push.who : null, chair: S.push && { ...S.push.c }, bars: S.signal ? S.signal.bars : null, hand: S.hand, action: S.trail && free() ? { text: S.trail.text, can: !!S.trail.can } : null, trail: S.trail && { n: S.trail.list.length, left: S.trail.left, last: { x: lastFrog().x, z: lastFrog().z }, max: S.trail.max }, put: S.put && { ...S.put }, cine: !!S.cine, hops: S.hops || 0, res: { ...g.res }, flag: { ...g.flag }, follow: [...follow], fps: perf.avg ? 1000 / perf.avg : null, ratio, tune: audio.tune, ducked };
+        cart: !!S.cart, push: S.push ? S.push.who : null, chair: S.push && { ...S.push.c }, bars: S.signal ? S.signal.bars : null, hand: S.hand, action: S.trail && free() ? { text: S.trail.text, can: !!S.trail.can } : null, trail: S.trail && { n: S.trail.list.length, left: S.trail.left, last: { x: lastFrog().x, z: lastFrog().z }, max: S.trail.max }, put: S.put && { ...S.put }, cine: !!S.cine, hops: S.hops || 0, res: { ...g.res }, flag: { ...g.flag }, follow: [...follow], fps: perf.avg ? 1000 / perf.avg : null, ratio, tune: audio.tune, ducked };
     },
     get items() { return S.cur ? items().map((i) => { const s = screen(i.x, i.y, i.z); return { kind: i.kind, id: i.id, name: i.name, x: i.x, z: i.z, wx: i.ref ? i.ref.x : i.x, wz: i.ref ? i.ref.z : i.z, sx: s.x, sy: s.y, onscreen: s.in, dist: dist(hero, i), mode: i.n?.mode, story: i.kind === 'npc' && onTalk.has(i.id), locked: i.kind === 'door' && locks.has(i.ref.to) }; }) : []; },
     get lights() { return S.cur && free() ? lights().map((q) => q.key || `spot${q.x},${q.z}`) : []; },
+    top(x, z) { return topAt({ x, z }); },
+    // 每個有話要說的人：身體範圍內，實際點下去會點到他的比例
+    get reach() { return S.cur && free() ? items().filter((i) => i.kind === 'npc' && (onTalk.has(i.id) || (!S.push && (idle.has(i.id) || i.extra) && !onAim(i))) && !follow.includes(i.id)).map((i) => { const b = boxOf(i.n); let n = 0, me = 0; const by = {}; for (let u = 0; u < 5; u++) for (let v = 0; v < 7; v++) { const x = b.l + (b.r - b.l) * (.2 + u * .15), y = b.t + (b.b - b.t) * (.08 + v * .14); if (x < 0 || y < 0 || x > vw || y > vh) continue; n++; const h = pick(x, y), k = h && h.kind + h.id; if (k === 'npc' + i.id) me++; else by[k] = (by[k] || 0) + 1; } return { id: i.id, n, rate: n ? me / n : 1, by }; }) : []; },
     get pointsTo() { const t = S.cur && targetSpot(); return t ? t.key || `spot${t.x},${t.z}` : null; },
     get bodies() { return S.cur ? bodies() : []; },
     hit(x, y) { const it = pick(x, y); return it && it.kind + it.id; },
